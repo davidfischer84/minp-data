@@ -1,5 +1,5 @@
 """Enkel klient för Transportstyrelsens öppna RDT-webbtjänst (STFS)."""
-import html, re, urllib.request, uuid
+import html, re, urllib.request, urllib.error, uuid
 URL = 'https://rdt.transportstyrelsen.se/rdtws/ExternalWebService.asmx'
 NS = 'http://www.vv.se/rdt/'
 
@@ -9,8 +9,11 @@ def soap(method, params=None, timeout=300):
            f'<soap:Body><{method} xmlns="{NS}">{body}</{method}></soap:Body></soap:Envelope>')
     req = urllib.request.Request(URL, data=env.encode('utf-8'), headers={
         'Content-Type': 'text/xml; charset=utf-8', 'SOAPAction': f'"{NS}{method}"', 'User-Agent': 'MinP/1.0 (+https://minp.se)'})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        raw = r.read().decode('utf-8')
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read().decode('utf-8')
+    except urllib.error.HTTPError as e:
+        raise RuntimeError('SOAP-fel %s: %s' % (e.code, e.read().decode('utf-8', 'replace')[:4000]))
     m = re.search(rf'<{method}Result>(.*)</{method}Result>', raw, re.S)
     return html.unescape(m.group(1)) if m else raw
 
