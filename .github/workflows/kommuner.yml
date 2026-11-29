@@ -1,0 +1,111 @@
+name: Uppdatera kranskommuner
+
+on:
+  schedule:
+    - cron: '37 2 * * 0'   # varje söndag natt
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Bara dessa kommunkoder (komma-separerat), tomt = alla'
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          k = json.load(open('pipeline/kommuner.json'))
+          only = [x.strip() for x in os.environ.get('ONLY', '').split(',') if x.strip()]
+          items = [{'kod': c, 'namn': v[0], 'id': v[1]} for c, v in k.items() if not only or c in only]
+          print('matrix=' + json.dumps({'include': items}))
+          PY
+        env:
+          ONLY: ${{ inputs.only }}
+
+  fetch:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJson(needs.list.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Hämta föreskrifter för ${{ matrix.namn }}
+        run: python pipeline/fetch_rdt.py ${{ matrix.id }} rdt_${{ matrix.kod }}.xml.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rdt_${{ matrix.kod }}
+          path: rdt_${{ matrix.kod }}.xml.gz
+          retention-days: 3
+
+  build:
+    needs: fetch
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: update
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q shapely pyproj
+      - uses: actions/download-artifact@v4
+        with: { path: rdt, merge-multiple: true }
+      - name: Datakatalog och vägnät
+        run: |
+          python pipeline/get_catalog.py dk.xml
+          echo "GPKG=$(python pipeline/get_nvdb.py /tmp/nvdb | tail -1)" >> "$GITHUB_ENV"
+        env:
+          LASTKAJEN_USER: ${{ secrets.LASTKAJEN_USER }}
+          LASTKAJEN_PASS: ${{ secrets.LASTKAJEN_PASS }}
+      - name: Bygg kartdata per kommun
+        run: |
+          mkdir -p kom
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+          k = json.load(open('pipeline/kommuner.json'))
+          for kod, (namn, i) in k.items():
+              raw = f'rdt/rdt_{kod}.xml.gz'
+              if not os.path.exists(raw): print('saknas', namn); continue
+              r = subprocess.run([sys.executable, 'pipeline/build_kom.py', raw, 'dk.xml', os.environ['GPKG'], kod, f'kom/{kod}.json', str(i)])
+              if r.returncode: print('FEL', namn)
+          PY
+      - name: Publicera till dist/kom
+        run: |
+          git fetch --depth 1 origin dist
+          mkdir -p pub && git --work-tree=pub checkout origin/dist -- . && git reset -q
+          mkdir -p pub/kom
+          for f in kom/*.json; do
+            python3 -c "import json,sys;d=json.load(open('$f'));sys.exit(0 if d['stats']['segs']>20 else 1)" && cp "$f" pub/kom/ || echo "hoppar över $f (för lite data)"
+          done
+          python3 - <<'PY'
+          import json, glob, os
+          k = json.load(open('pipeline/kommuner.json')); idx = {}
+          for f in glob.glob('pub/kom/*.json'):
+              if f.endswith('index.json'): continue
+              d = json.load(open(f)); kod = os.path.basename(f)[:4]
+              idx[kod] = {'namn': k.get(kod, ['?'])[0], 'updated': d['updated'], **d['stats']}
+          json.dump(idx, open('pub/kom/index.json', 'w'), ensure_ascii=False, indent=1)
+          print(json.dumps(idx, ensure_ascii=False, indent=1))
+          PY
+          cd pub
+          git init -q -b dist
+          git config user.name "minp-bot"; git config user.email "minp-bot@users.noreply.github.com"
+          git add -A; git commit -q -m "Kranskommuner uppdaterade $(date -u +%Y-%m-%d)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dist
+          for f in kom/*.json; do curl -s -o /dev/null "https://purge.jsdelivr.net/gh/${{ github.repository }}@dist/$f" || true; done

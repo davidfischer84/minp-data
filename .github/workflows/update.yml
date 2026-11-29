@@ -47,6 +47,7 @@ jobs:
       - name: Publicera om något har ändrats
         run: |
           cp LICENSE-DATA.md out/README.md
+          if [ -d prev/kom ]; then cp -r prev/kom out/kom; fi
           if diff -rq -x meta.json out prev >/dev/null 2>&1; then
             echo "Inga ändringar i natt."; exit 0
           fi
