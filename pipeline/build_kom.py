@@ -175,8 +175,10 @@ def main(raw_gz, dk_xml, gpkg, komkod, out, komid):
             flat_ = []
             for lon, lat in ll: flat_ += [round(lon * 1e5), round(lat * 1e5)]
             segs.append([i, flat_])
-    res = {'kom': komkod, 'updated': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'), 'rules': rules, 'segs': segs,
-           'stats': {'rules': len(rules), 'segs': len(segs), 'links': len(ids), 'missing': len(ids - set(L))}}
+    xs = [c for _, f in segs for c in f[0::2]]; ys = [c for _, f in segs for c in f[1::2]]
+    bbox = [min(xs), min(ys), max(xs), max(ys)] if xs else None
+    res = {'kom': komkod, 'bbox': bbox, 'updated': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'), 'rules': rules, 'segs': segs,
+           'stats': {'rules': len(rules), 'segs': len(segs), 'links': len(ids), 'missing': len(ids - set(L)), 'bbox': bbox}}
     json.dump(res, open(out, 'w'), ensure_ascii=False, separators=(',', ':'))
     print(komkod, res['stats'])
 
