@@ -19,4 +19,13 @@ def soap(method, params=None, timeout=300):
 
 def transaction(typ, tags):
     ti = ''.join(f'<transactionInformation><tag>{k}</tag><value>{v}</value></transactionInformation>' for k, v in [('TransaktionsTyp', typ)] + list(tags))
-    return f'<CR_ChangeTransaction><transactionid>{str(uuid.uuid4()).upper()}</transactionid>{ti}</CR_ChangeTransaction>'
+    tx = f'<CR_ChangeTransaction><transactionid>{str(uuid.uuid4()).upper()}</transactionid>{ti}</CR_ChangeTransaction>'
+    return ('<?xml version="1.0" encoding="utf-8"?>'
+            '<GI xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="1.0.0">'
+            '<exchangeMetadata><datasetCitation><title>MinP</title><date><date>' + __import__('datetime').date.today().isoformat() + '</date><dateType>Creation</dateType></date>'
+            '<citedResponsibleParty><organisationName>MinP</organisationName><role>user</role></citedResponsibleParty></datasetCitation>'
+            '<applicationSchemaCitation><title>SS 63 70 04</title><date><date>2005-10-01</date><dateType>Revision</dateType></date>'
+            '<citedResponsibleParty><organisationName>SIS/Stanli</organisationName><role>Publisher</role></citedResponsibleParty></applicationSchemaCitation>'
+            '<encoding><ruleCitation><title>SS-EN ISO 19118:2006</title><date><date>2006-07-07</date><dateType>Revision</dateType></date></ruleCitation>'
+            '<toolName>MinP</toolName><toolVersion>1.0</toolVersion></encoding></exchangeMetadata>'
+            f'<dataset>{tx}</dataset></GI>')
