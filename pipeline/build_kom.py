@@ -113,13 +113,19 @@ def beteckning(f, E):
     return None
 
 def links(gpkg, ids):
+    import shapely
     from shapely import wkb
+    from shapely.ops import linemerge
     from pyproj import Transformer
     tr = Transformer.from_crs(3006, 4326, always_xy=True)
     c = sqlite3.connect(gpkg)
     def geom(b):
         env = (b[3] >> 1) & 7; off = 8 + {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}[env]
-        return wkb.loads(bytes(b[off:]))
+        g = shapely.force_2d(wkb.loads(bytes(b[off:])))
+        if g.geom_type == 'MultiLineString':
+            g = linemerge(g)
+            if g.geom_type != 'LineString': g = max(g.geoms, key=lambda q: q.length)
+        return g
     out = {}
     ids = list(ids)
     for i in range(0, len(ids), 900):
@@ -136,6 +142,7 @@ def cut(parts, a, b):
     for sm, em, g in parts:
         if em <= a or sm >= b: continue
         L = g.length
+        if not L or em <= sm: continue
         s0 = (max(a, sm) - sm) / (em - sm) * L; s1 = (min(b, em) - sm) / (em - sm) * L
         seg = substring(g, s0, s1)
         cs = list(seg.coords) if seg.geom_type == 'LineString' else [seg.coords[0]]
@@ -169,7 +176,9 @@ def main(raw_gz, dk_xml, gpkg, komkod, out, komid):
     for i, ex in enumerate(exts):
         for li, a, b in ex:
             if li not in L: continue
-            pts = cut(L[li], min(a, b), max(a, b))
+            try: pts = cut(L[li], min(a, b), max(a, b))
+            except Exception as e:
+                print('hoppar över', li, e); continue
             if len(pts) < 2: continue
             ll = [tr.transform(x, y) for x, y in pts]
             flat_ = []
