@@ -1,0 +1,63 @@
+name: Uppdatera parkeringsregler
+
+on:
+  schedule:
+    - cron: '17 1 * * *'   # varje natt ca 02:17–03:17 svensk tid
+  workflow_dispatch: {}    # går också att köra för hand under Actions
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Hämta förra publiceringen (om den finns)
+        run: |
+          mkdir -p prev
+          if git ls-remote --exit-code origin dist >/dev/null 2>&1; then
+            git fetch --depth 1 origin dist
+            git archive origin/dist | tar -x -C prev
+          fi
+
+      - name: Hämta Stockholms öppna data
+        run: python pipeline/fetch_stockholm.py raw
+
+      - name: Bygg regler
+        run: |
+          mkdir -p out
+          cp static/*.json out/
+          python pipeline/build_segs.py raw out
+          python pipeline/build_amp.py raw/andamal.json out/amp.json
+
+      - name: Kontrollera att datan är rimlig
+        run: python pipeline/check_and_meta.py raw out prev/meta.json
+
+      - name: Publicera om något har ändrats
+        run: |
+          cp LICENSE-DATA.md out/README.md
+          if diff -rq -x meta.json out prev >/dev/null 2>&1; then
+            echo "Inga ändringar i natt."; exit 0
+          fi
+          cd out
+          git init -q -b dist
+          git config user.name "minp-bot"
+          git config user.email "minp-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Regler uppdaterade $(date -u +%Y-%m-%d)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dist
+          for f in $(ls); do
+            curl -s -o /dev/null "https://purge.jsdelivr.net/gh/${{ github.repository }}@dist/$f" || true
+          done
+          echo "Publicerat."
