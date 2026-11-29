@@ -1,13 +1,22 @@
-import sys, os, re, gzip
+import sys, os, gzip, re
 sys.path.insert(0, os.path.dirname(__file__))
-from rdt_client import soap
+from rdt_client import soap, transaction
 out = sys.argv[1]
-dk = soap('HamtaDataKatalog')
-gzip.open(os.path.join(out, 'datakatalog.xml.gz'), 'wt', encoding='utf-8').write(dk)
-open(os.path.join(out, 'dk_head.txt'), 'w').write(dk[:6000])
-snip = []
-for w in ['Solna', 'Sundbyberg', 'Nacka', 'Lidingö', 'Huddinge', 'Haninge', 'Stockholms län', 'SWEREF', 'WGS', 'Koordinatsystem', 'Längdsystem', 'meter', 'version', 'Version']:
-    for m in list(re.finditer(re.escape(w), dk))[:4]:
-        snip.append(f'=== {w} @ {m.start()}\n' + dk[max(0, m.start() - 600): m.start() + 400])
-open(os.path.join(out, 'dk_snips.txt'), 'w').write('\n\n'.join(snip))
-print(len(dk))
+KOM = 36  # Solna
+def params(extra):
+    return [('DatakatalogVersionNummer', 35)] + extra + [
+        ('EndastSaknarStruVna', 0), ('BifogaDokument', 0), ('BerörLänId', -1), ('BerörKommunId', KOM), ('BerörOrtId', -1),
+        ('PubliceradeAvBeslutsmyndighetTypId', -1), ('PubliceradeAvBeslutsmyndighetId', -1), ('PubliceradeAvSkaTasMed', 1),
+        ('BeteckningBeslutsmyndighetKod', ''), ('BeteckningÅr', -1), ('BeteckningLöpNr', ''),
+        ('OmfattningAllaNuGällande', 1), ('OmfattningFörändringarSen', '2000-01-01T00:00:00'), ('DatakatalogVersionNummerFilter', -1)]
+r = soap('HamtaForeteelser', {'ssXml': transaction('BeräknaAntalSökDelresultat', params([]))})
+open(os.path.join(out, 'count.xml'), 'w').write(r)
+print(r[:2000])
+n = re.search(r'AntalS.kDelresultat</tag>\s*<value>(\d+)', r)
+n = int(n.group(1)) if n else 1
+open(os.path.join(out, 'n.txt'), 'w').write(str(n))
+for d in range(1, min(n, 3) + 1):
+    r = soap('HamtaForeteelser', {'ssXml': transaction('HämtaSökDelresultat', params([('Delresultat', d), ('Koordinatsystem', 323), ('Längdsystem', 1)]))}, timeout=600)
+    gzip.open(os.path.join(out, f'part{d}.xml.gz'), 'wt', encoding='utf-8').write(r)
+    if d == 1: open(os.path.join(out, 'part1_head.txt'), 'w').write(r[:30000])
+    print(d, len(r))
