@@ -8,6 +8,9 @@ on:
       only:
         description: 'Bara dessa kommunkoder (komma-separerat), tomt = alla'
         default: ''
+      from_run:
+        description: 'Återanvänd hämtad rådata från denna körning (run id), tomt = hämta nytt'
+        default: ''
 
 permissions:
   contents: write
@@ -33,6 +36,7 @@ jobs:
 
   fetch:
     needs: list
+    if: inputs.from_run == '' || inputs.from_run == null
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -52,8 +56,8 @@ jobs:
           retention-days: 3
 
   build:
-    needs: fetch
-    if: always()
+    needs: [list, fetch]
+    if: always() && needs.list.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:
@@ -65,7 +69,11 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -q shapely pyproj
       - uses: actions/download-artifact@v4
-        with: { path: rdt, merge-multiple: true }
+        with:
+          path: rdt
+          merge-multiple: true
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Datakatalog och vägnät
         run: |
           python pipeline/get_catalog.py dk.xml
