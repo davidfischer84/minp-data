@@ -1,38 +1,38 @@
-import sys, os, gzip, re, traceback
+import sys, os, json, zipfile, sqlite3, glob
 sys.path.insert(0, os.path.dirname(__file__))
-from rdt_client import soap, transaction
+import lastkajen as lk
 out = sys.argv[1]
-KOM = 36  # Solna
-def params(extra, alla=1):
-    return [('DatakatalogVersionNummer', 35)] + extra + [
-        ('EndastSaknarStruVna', 0), ('BifogaDokument', 0), ('BerörLänId', -1), ('BerörKommunId', KOM), ('BerörOrtId', -1),
-        ('PubliceradeAvBeslutsmyndighetTypId', -1), ('PubliceradeAvBeslutsmyndighetId', -1), ('PubliceradeAvSkaTasMed', 1),
-        ('BeteckningBeslutsmyndighetKod', ''), ('BeteckningÅr', -1), ('BeteckningLöpNr', ''),
-        ('OmfattningAllaNuGällande', alla), ('OmfattningFörändringarSen', '2000-01-01T00:00:00'), ('DatakatalogVersionNummerFilter', -1)]
-log = open(os.path.join(out, 'log.txt'), 'w')
-variants = {
-  'gi': lambda: transaction('BeräknaAntalSökDelresultat', params([])),
-  'gi_utan_filter': lambda: transaction('BeräknaAntalSökDelresultat', [p for p in params([]) if p[0] not in ('DatakatalogVersionNummerFilter',)]),
-}
-ok = None
-for k, f in variants.items():
-    try:
-        r = soap('HamtaForeteelser', {'ssXml': f()})
-        log.write(f'== {k} OK\n{r[:3000]}\n'); ok = ok or ((k, f, r) if 'Status</tag>\n        <value>Fel' not in r and '<value>Fel</value>' not in r else None)
-    except Exception as e:
-        log.write(f'== {k} FEL\n{e}\n')
-log.flush()
-if ok:
-    k, f, r = ok
-    n = re.search(r'AntalS.kDelresultat</tag>\s*<value>(\d+)', r)
-    n = int(n.group(1)) if n else 1
-    log.write(f'antal delresultat {n}\n')
-    try:
-        q = f().replace('BeräknaAntalSökDelresultat', 'HämtaSökDelresultat')
-        q = q.replace('<transactionInformation><tag>EndastSaknarStruVna', '<transactionInformation><tag>Delresultat</tag><value>1</value></transactionInformation><transactionInformation><tag>Koordinatsystem</tag><value>323</value></transactionInformation><transactionInformation><tag>Längdsystem</tag><value>1</value></transactionInformation><transactionInformation><tag>EndastSaknarStruVna')
-        r = soap('HamtaForeteelser', {'ssXml': q}, timeout=600)
-        gzip.open(os.path.join(out, 'part1.xml.gz'), 'wt', encoding='utf-8').write(r)
-        open(os.path.join(out, 'part1_head.txt'), 'w').write(r[:40000])
-        log.write(f'del 1: {len(r)} tecken\n')
-    except Exception as e:
-        log.write(f'del 1 FEL {e}\n')
+rep = open(os.path.join(out, 'nvdb_report.txt'), 'w')
+def p(*a): print(*a, file=rep, flush=True); print(*a)
+tok = lk.login(); p('login ok')
+pk = lk.packages(tok)
+json.dump([{k: x.get(k) for k in ('id', 'name', 'targetFolder')} for x in pk], open(os.path.join(out, 'packages.json'), 'w'), ensure_ascii=False, indent=1)
+cand = [x for x in pk if 'Stockholm' in json.dumps(x, ensure_ascii=False)]
+p('kandidater', [(x['id'], x['name'], (x.get('targetFolder') or {}).get('path')) for x in cand])
+pid = None
+for x in cand:
+    fs = lk.files(tok, x['id'])
+    names = [f['name'] for f in fs]
+    p(x['id'], x['name'], names)
+    if any('geopackage' in n.lower() for n in names) and 'län' in json.dumps(x, ensure_ascii=False).lower():
+        pid = x['id']; fname = [n for n in names if 'geopackage' in n.lower()][0]; break
+if not pid: sys.exit('hittade inget paket')
+os.makedirs('/tmp/nvdb', exist_ok=True)
+lk.download(tok, pid, fname, '/tmp/nvdb/f.zip'); p('nedladdat', os.path.getsize('/tmp/nvdb/f.zip'))
+zipfile.ZipFile('/tmp/nvdb/f.zip').extractall('/tmp/nvdb'); os.remove('/tmp/nvdb/f.zip')
+for g in glob.glob('/tmp/nvdb/**/*.gpkg', recursive=True):
+    p('== GPKG', g, os.path.getsize(g))
+    c = sqlite3.connect(g)
+    tabs = [r[0] for r in c.execute("select table_name from gpkg_contents")]
+    for t in tabs:
+        cols = [r[1] for r in c.execute(f'pragma table_info("{t}")')]
+        n = c.execute(f'select count(*) from "{t}"').fetchone()[0]
+        p(' TABELL', t, n, cols[:60])
+        row = c.execute(f'select * from "{t}" limit 1').fetchone()
+        p('   exempel', [(k, (v if not isinstance(v, bytes) else f'<{len(v)} bytes>')) for k, v in zip(cols, row or [])][:60])
+        for col in cols:
+            if any(w in col.upper() for w in ('ELEMENT', 'LINK', 'ROUTE', 'OID', 'ID')):
+                try:
+                    h = c.execute(f'select count(*) from "{t}" where "{col}" in (78919, 78506, 78917, \'78919\', \'1000:78919\')').fetchone()[0]
+                    if h: p('   TRÄFF 78919/78506/78917 i', t, col, h)
+                except Exception as e: pass
