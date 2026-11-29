@@ -1,0 +1,26 @@
+name: Utforska RDT (tillfälligt)
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: 'Python-skript i pipeline/ att köra'
+        default: 'pipeline/explore_rdt.py'
+permissions:
+  contents: write
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get install -y -q poppler-utils >/dev/null
+      - run: mkdir -p explore && python ${{ inputs.script }} explore || true
+      - name: Spara resultat i grenen explore
+        run: |
+          cd explore
+          git init -q -b explore
+          git config user.name minp-bot; git config user.email minp-bot@users.noreply.github.com
+          git add -A; git commit -q -m "explore $(date -u +%FT%TZ)" || exit 0
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" explore
