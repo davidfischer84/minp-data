@@ -10,12 +10,12 @@ permissions:
 jobs:
   explore:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: sudo apt-get install -y -q poppler-utils >/dev/null
+      - run: sudo apt-get install -y -q poppler-utils >/dev/null && pip install -q shapely pyproj
       - run: mkdir -p explore && python ${{ inputs.script }} explore || true
         env:
           LASTKAJEN_USER: ${{ secrets.LASTKAJEN_USER }}
