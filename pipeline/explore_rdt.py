@@ -11,17 +11,14 @@ def params(extra, alla=1):
         ('OmfattningAllaNuGällande', alla), ('OmfattningFörändringarSen', '2000-01-01T00:00:00'), ('DatakatalogVersionNummerFilter', -1)]
 log = open(os.path.join(out, 'log.txt'), 'w')
 variants = {
-  'plain': lambda: transaction('BeräknaAntalSökDelresultat', params([])),
-  'xmldecl': lambda: '<?xml version="1.0" encoding="utf-8"?>' + transaction('BeräknaAntalSökDelresultat', params([])),
-  'ns_secure': lambda: transaction('BeräknaAntalSökDelresultat', params([])).replace('<CR_ChangeTransaction>', '<CR_ChangeTransaction xmlns="http://www.vv.se/rdt/secure/">'),
-  'ns_rdt': lambda: transaction('BeräknaAntalSökDelresultat', params([])).replace('<CR_ChangeTransaction>', '<CR_ChangeTransaction xmlns="http://www.vv.se/rdt/">'),
-  'utan_filter_ver': lambda: transaction('BeräknaAntalSökDelresultat', [p for p in params([]) if p[0] != 'DatakatalogVersionNummerFilter']),
+  'gi': lambda: transaction('BeräknaAntalSökDelresultat', params([])),
+  'gi_utan_filter': lambda: transaction('BeräknaAntalSökDelresultat', [p for p in params([]) if p[0] not in ('DatakatalogVersionNummerFilter',)]),
 }
 ok = None
 for k, f in variants.items():
     try:
         r = soap('HamtaForeteelser', {'ssXml': f()})
-        log.write(f'== {k} OK\n{r[:3000]}\n'); ok = ok or (k, f, r)
+        log.write(f'== {k} OK\n{r[:3000]}\n'); ok = ok or ((k, f, r) if 'Status</tag>\n        <value>Fel' not in r and '<value>Fel</value>' not in r else None)
     except Exception as e:
         log.write(f'== {k} FEL\n{e}\n')
 log.flush()
