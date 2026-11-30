@@ -19,6 +19,7 @@ jobs:
       PUBLISHABLE: sb_publishable_owK1l_P5FznWYHyuvFoLrQ_3thJv4zz
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       NOBIL_API_KEY: ${{ secrets.NOBIL_API_KEY }}
+      ENOVA_API_KEY: ${{ secrets.ENOVA_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: Kontrollera secrets
@@ -42,6 +43,7 @@ jobs:
           args=""
           [ -n "$RESEND_API_KEY" ] && args="$args RESEND_API_KEY=$RESEND_API_KEY"
           [ -n "$NOBIL_API_KEY" ] && args="$args NOBIL_API_KEY=$NOBIL_API_KEY"
+          [ -n "$ENOVA_API_KEY" ] && args="$args ENOVA_API_KEY=$ENOVA_API_KEY"
           if [ -n "$args" ]; then supabase secrets set --project-ref "$REF" --yes $args >/dev/null && echo "satta"; else echo "inga ännu"; fi
       - uses: actions/setup-node@v4
         with:

@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.welcome]
 verify_jwt = false
+
+[functions.nobil-rt]
+verify_jwt = false
