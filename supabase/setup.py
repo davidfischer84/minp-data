@@ -158,6 +158,11 @@ if PUB:
             s, code = call('POST', f'{url}/rest/v1/rpc/create_invite', {}, A); print('Inbjudningskod skapad:', s, len(str(code)))
             s, hj = call('POST', f'{url}/rest/v1/rpc/join_household', {'p_code': code}, B); print('B går med:', s, hj == ha)
             s, v = call('GET', f'{url}/rest/v1/vehicles?select=reg', None, B); print('B ser nu bilen:', v)
+            s, li = call('POST', f'{url}/rest/v1/rpc/list_invites', {}, A); print('Inbjudningar:', s, [(x['uses'], x['mine']) for x in li] if isinstance(li, list) else li)
+            s, ex = call('POST', f'{url}/rest/v1/rpc/extend_invite', {'p_code': code}, A); print('Förlängd:', s)
+            s, fm = call('POST', f'{url}/rest/v1/rpc/family_members', {}, B); print('Familj (B ser):', s, [(x['role'], bool(x['email']), bool(x['invited_by_email'])) for x in fm] if isinstance(fm, list) else fm)
+            s, r = call('POST', f'{url}/rest/v1/rpc/remove_member', {'p_user': users[0]}, B); print('B försöker ta bort ägaren (ska nekas):', s)
+            s, r = call('POST', f'{url}/rest/v1/rpc/revoke_invite', {'p_code': code}, A); print('Inbjudan borttagen:', s)
             s, m = call('GET', f'{url}/rest/v1/members?select=role', None, B); print('Medlemmar:', m)
             s, r = call('POST', f'{url}/rest/v1/rpc/request_welcome', {}, A); print('Välkomstmejl begärt:', s, r)
             s, r = call('POST', f'{url}/rest/v1/rpc/delete_me', {}, B); print('B raderar sitt konto:', s); users.remove(users[1]) if s < 300 else None
