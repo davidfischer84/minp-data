@@ -38,8 +38,15 @@ jobs:
         run: |
           mkdir -p out
           cp static/*.json out/
+          # laddstationer: utgå från förra publiceringen (om NOBIL inte svarar i natt ligger de kvar)
+          if [ -f prev/ladd/index.json ]; then cp -r prev/ladd out/ladd; cp prev/ladd.json out/ladd.json; fi
           python pipeline/build_segs.py raw out
           python pipeline/build_amp.py raw/andamal.json out/amp.json
+
+      - name: Laddstationer från NOBIL (alla län)
+        env:
+          NOBIL_API_KEY: ${{ secrets.NOBIL_API_KEY }}
+        run: python pipeline/fetch_nobil.py out prev/ladd/index.json
 
       - name: Kontrollera att datan är rimlig
         run: python pipeline/check_and_meta.py raw out prev/meta.json
@@ -47,7 +54,7 @@ jobs:
       - name: Publicera om något har ändrats
         run: |
           cp LICENSE-DATA.md out/README.md
-          if [ -d prev/kom ]; then cp -r prev/kom out/kom; fi
+          for d in kom addr; do if [ -d prev/$d ]; then cp -r prev/$d out/$d; fi; done
           if diff -rq -x meta.json out prev >/dev/null 2>&1; then
             echo "Inga ändringar i natt."; exit 0
           fi
@@ -58,7 +65,7 @@ jobs:
           git add -A
           git commit -q -m "Regler uppdaterade $(date -u +%Y-%m-%d)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dist
-          for f in $(ls); do
+          for f in $(ls *.json) $(ls ladd/*.json 2>/dev/null); do
             curl -s -o /dev/null "https://purge.jsdelivr.net/gh/${{ github.repository }}@dist/$f" || true
           done
           echo "Publicerat."
