@@ -22,7 +22,10 @@ def call(method, url, body=None, headers=None):
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             t = r.read().decode()
-            return r.status, (json.loads(t) if t.strip().startswith(('{', '[')) else t)
+            try:
+                return r.status, json.loads(t)
+            except ValueError:
+                return r.status, t
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode()[:500]
 
