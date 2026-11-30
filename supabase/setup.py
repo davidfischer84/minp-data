@@ -140,7 +140,7 @@ if PUB:
         users = []
         try:
             for n in ('a', 'b'):
-                em, pw = f'minp-test-{n}-{_s.token_hex(4)}@example.com', _s.token_urlsafe(18)
+                em, pw = f'delivered+minp-{n}-{_s.token_hex(4)}@resend.dev', _s.token_urlsafe(18)
                 s, u = call('POST', f'{url}/auth/v1/admin/users', {'email': em, 'password': pw, 'email_confirm': True}, adm)
                 assert s < 300, (s, u)
                 users.append(u['id'])
