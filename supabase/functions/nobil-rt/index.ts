@@ -48,7 +48,7 @@ async function run() {
         const id = u.evseUId || u.evseUid;
         if (!id || !u.nobilId || !u.status) continue;
         updates++;
-        if (u.nobilId.startsWith('SWE')) latest.set(id, { n: u.nobilId, s: u.status.toUpperCase() });
+        if (u.nobilId.startsWith('SWE')) latest.set(id, { n: u.nobilId.replace(/_0+(\d)/, '_$1'), s: u.status.toUpperCase() });
       }
     };
     ws.onerror = () => { clearTimeout(end); res(); };
