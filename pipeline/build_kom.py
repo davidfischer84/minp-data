@@ -67,15 +67,24 @@ def interpret(m, E):
         if 'NW_' in n or n.endswith('Geometri') or n.endswith('GM_Object'): continue
         d = flat(vals); fr = n.split('_', 1)[1]
         txt = rdt_text.render(vals, E)
-        if fr in ('Fras272', 'Fras198'):
-            if first(d, '_AHC'): r['fee'] = 1
-            o = first(d, 'tillåtelse_att_stanna_parkera_O', '_O')
+        if fr in ('Fras272', 'Fras198', 'Fras123'):
+            fo = first(d, 'förbud_att_stanna_parkera_O')
+            if fo is not None:
+                r['forbid'] = E.get('förbud_att_stanna_parkera_O', {}).get(str(fo).split('.')[0], 'parkera')
+            elif first(d, 'tillåtelse_att_stanna_parkera_AHC'): r['fee'] = 1
+            q = first(d, 'tillåtelse_att_stanna_parkera_Q')
+            if q is not None:
+                qt = str(E.get('tillåtelse_att_stanna_parkera_Q', {}).get(str(q).split('.')[0], ''))
+                mt = re.search(r'(\d+)\s*(tim|min|dygn)', qt)
+                if mt: r['max'] = int(mt.group(1)) * {'tim': 60, 'min': 1, 'dygn': 1440}[mt.group(2)]
         elif fr == 'Fras118':
             af = first(d, 'Fras118_AF'); af = int(float(af)) if af else None
             if af == 1: r['forbid'] = E.get('Fras118_O', {}).get(str(first(d, 'Fras118_O')).split('.')[0], 'parkera')
             mt = re.search(r'(\d+)\s*(tim|min)', txt)
             if mt and af == 2: r['max'] = int(mt.group(1)) * (60 if mt.group(2) == 'tim' else 1)
-            if af == 3: r['only'] = txt[:80]
+            if af == 3:
+                bv = E.get('Fras118_B', {}).get(str(first(d, 'Fras118_B')).split('.')[0])
+                if bv and bv != 'fordon': r['only'] = bv
         elif fr == 'Fras121':
             oa = first(d, 'Fras121_OA')
             w = window(d)
@@ -101,6 +110,15 @@ def interpret(m, E):
             if first(d, '_AHC'): r['fee'] = 1
             w = window(d)
             if w and fr == 'Fras295': r.setdefault('win', []).append(w)
+    t = r['txt']
+    if r.get('only') in ('fordon', 'fordon endast'): r.pop('only')
+    if not r.get('only'):
+        mo = re.search(r'(?i)får endast (?:sådant )?(.{3,120}?) (?:parkeras|stannas)', t)
+        if mo and mo.group(1).strip() not in ('fordon',): r['only'] = 'rörelsehindrade med parkeringstillstånd' if 'rörelsehindrad' in mo.group(1) else mo.group(1)
+        elif 'rörelsehindrad' in t and 'endast' in t: r['only'] = 'rörelsehindrade med parkeringstillstånd'
+    if not r.get('max') and not r.get('forbid') and not r.get('lim'):
+        mt = re.search(r'(\d+)\s*(tim|min)\b', t)
+        if mt and re.search(r'(?i)parker', t): r['max'] = int(mt.group(1)) * (60 if mt.group(2) == 'tim' else 1)
     if m.get('valid'): r['from'] = m['valid'][0]
     return r
 
