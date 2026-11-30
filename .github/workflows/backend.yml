@@ -32,7 +32,7 @@ jobs:
       - name: Länka projektet
         run: supabase link --project-ref "$REF" --password "$SUPABASE_DB_PASSWORD"
       - name: Databas (migreringar)
-        run: supabase db push --password "$SUPABASE_DB_PASSWORD" --include-all
+        run: supabase db push --linked --include-all --yes
       - name: Funktioner
         run: supabase functions deploy --project-ref "$REF" --no-verify-jwt --use-api
       - name: Hemligheter till funktionerna
