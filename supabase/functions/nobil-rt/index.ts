@@ -20,29 +20,19 @@ async function run() {
               on conflict (k) do update set v = excluded.v`;
   };
   if (!key) return log({ at: new Date().toISOString(), err: 'ENOVA_API_KEY saknas' });
-  // Produktionsadressen är inte helt dokumenterad: prova kända varianter, den som fungerar sparas.
-  const known = (await sql`select v from private.app_keys where k = 'enova_url'`)[0]?.v;
-  const urls = [known, Deno.env.get('ENOVA_URL'), 'https://api.data.enova.no/real-time/v1/Realtime',
-    'https://data.enova.no/real-time/v1/Realtime', 'https://api.enova.no/real-time/v1/Realtime',
-    'https://data.enova.no/api/real-time/v1/Realtime', 'https://api.data.enova.no/nobil/real-time/v1/Realtime'].filter(Boolean) as string[];
-  let r: Response | null = null, t = '', used = '';
-  const tried: string[] = [];
-  for (const u of [...new Set(urls)]) {
-    r = await fetch(u, { headers: { 'x-api-key': key, 'Ocp-Apim-Subscription-Key': key } });
-    t = await r.text();
-    tried.push(`${u} → ${r.status}`);
-    if (r.ok && /wss:/.test(t)) { used = u; break; }
-  }
-  if (!used) return log({ at: new Date().toISOString(), err: 'ingen adress gav wss', tried, last: t.slice(0, 150) });
-  if (used !== known) await sql`insert into private.app_keys (k, v) values ('enova_url', ${used}) on conflict (k) do update set v = excluded.v`;
-  let url = t.trim().replace(/^"|"$/g, '');
-  try {
-    const j = JSON.parse(t);
-    if (typeof j === 'string') url = j;
-    else url = j.url || j.uri || j.websocketUrl || j.wssUrl ||
-      (Object.values(j).find((v) => typeof v === 'string' && (v as string).startsWith('wss')) as string) || '';
-  } catch { /* ren text */ }
-  if (!url.startsWith('wss')) return log({ at: new Date().toISOString(), err: 'ingen wss-adress', body: t.slice(0, 200) });
+  const ENDPOINT = 'https://api.data.enova.no/nobil/real-time/v1/Realtime';
+  const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'x-api-key': key, 'Content-Type': 'application/json' }, body: '{}' });
+  const t = await r.text();
+  if (!r.ok) return log({ at: new Date().toISOString(), err: `token ${r.status}: ${t.slice(0, 200)}` });
+  // Svaret (GetAccessTokenResponse) innehåller en wss-adress någonstans: leta rekursivt.
+  const find = (v: unknown): string => {
+    if (typeof v === 'string') return v.startsWith('wss') ? v : '';
+    if (v && typeof v === 'object') for (const x of Object.values(v)) { const f = find(x); if (f) return f; }
+    return '';
+  };
+  let url = '';
+  try { url = find(JSON.parse(t)); } catch { url = t.trim().replace(/^"|"$/g, ''); }
+  if (!url.startsWith('wss')) return log({ at: new Date().toISOString(), err: 'ingen wss-adress', keys: (() => { try { return Object.keys(JSON.parse(t)); } catch { return []; } })() });
 
   const latest = new Map<string, { n: string; s: string }>();
   let msgs = 0, updates = 0;
