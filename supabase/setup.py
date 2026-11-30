@@ -99,6 +99,8 @@ else:
     print('RESEND_API_KEY saknas ännu: Supabase skickar en inloggningslänk med sin standardmall.')
 
 # 3. Röktest
+print('NOBIL realtid senast:', query("select v from private.app_keys where k='nobil_last'"))
+print('Laddpunkter med status:', query("select status, count(*)::int n from public.charger_status group by 1 order by 2 desc"))
 print('Cron-jobb:', query("select jobname, schedule, active from cron.job"))
 print('Tabeller:', [r['t'] for r in query(
     "select table_name as t from information_schema.tables where table_schema='public' order by 1")])
