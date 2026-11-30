@@ -7,6 +7,10 @@ out = sys.argv[1]; res = {}
 dk = soap('HamtaDataKatalog')
 open(os.path.join(out, 'dk_size.txt'), 'w').write(str(len(dk)))
 NAMES = ['Göteborg', 'Malmö', 'Uppsala', 'Linköping', 'Stockholm', 'Solna']
+ctxs = {}
+for w in ['Götebor', 'Nacka', 'Malmö', 'Linköping', 'Uppsala']:
+    ctxs[w] = [dk[max(0, m.start() - 300):m.start() + 120] for m in re.finditer(w, dk)][:6]
+json.dump(ctxs, open(os.path.join(out, 'ctx.json'), 'w'), ensure_ascii=False, indent=1)
 for name in NAMES:
     hits = set()
     for m in re.finditer(r'<code>(\d+)</code>\s*<description>' + re.escape(name) + r'</description>', dk):
