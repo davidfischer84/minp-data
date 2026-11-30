@@ -57,8 +57,9 @@ def clean_taxa(s):
     t = re.sub(r'\d{4}\s*\d{4}:\d+|1\s*§', ' ', s)
     letters = sorted(set(re.findall(r'(?<![A-Za-zÅÄÖåäö])([A-F])(?![A-Za-zÅÄÖåäö])', t)))
     parts = ['Taxa ' + l for l in letters]
+    parts += ['Taxa ' + n for n in sorted(set(re.findall(r'(?i)taxa\s+(\d{1,2})\b', t)))]
     if re.search(r'(?i)boende', t): parts.append('Boende')
-    return ' + '.join(parts) or s[:60]
+    return ' + '.join(parts) or None
 
 def interpret(m, E):
     """Tolkar en Mall38 (stanna/parkera) eller Mall44 (ändamålsplats)."""
