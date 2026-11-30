@@ -1,0 +1,67 @@
+name: Adresser för kommunerna (OSM)
+
+on:
+  schedule:
+    - cron: '23 3 2 * *'   # den 2:a varje månad
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Bara dessa kommunkoder (komma-separerat), tomt = alla'
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  addr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    concurrency:
+      group: update
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Hämta adresser från OpenStreetMap
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          mkdir -p addr
+          python3 - <<'PY'
+          import json, os, subprocess, sys, time
+          k = json.load(open('pipeline/kommuner.json'))
+          only = [x.strip() for x in os.environ.get('ONLY', '').split(',') if x.strip()]
+          for kod, v in k.items():
+              if only and kod not in only: continue
+              r = subprocess.run([sys.executable, 'pipeline/fetch_osm_addr.py', kod, v[0], f'addr/{kod}.json'])
+              if r.returncode: print('FEL', v[0], flush=True)
+              time.sleep(10)
+          PY
+      - name: Publicera till dist/addr
+        run: |
+          git fetch --depth 1 origin dist
+          mkdir -p pub && git --work-tree=pub checkout origin/dist -- . && git reset -q
+          mkdir -p pub/addr
+          python3 - <<'PY'
+          import json, glob, os, shutil
+          k = json.load(open('pipeline/kommuner.json'))
+          ip = 'pub/addr/index.json'
+          idx = json.load(open(ip)) if os.path.exists(ip) else {}
+          for f in sorted(glob.glob('addr/*.json')):
+              kod = os.path.basename(f)[:4]; d = json.load(open(f))
+              n = sum(len(v) for v in d.values())
+              old = idx.get(kod, {}).get('adresser', 0)
+              if n < 200 or n < 0.8 * old:
+                  print('hoppar över', kod, n, 'mot', old); continue
+              shutil.copy(f, f'pub/addr/{kod}.json')
+              idx[kod] = {'namn': k.get(kod, ['?'])[0], 'gator': len(d), 'adresser': n}
+          json.dump(idx, open(ip, 'w'), ensure_ascii=False, indent=1)
+          print(json.dumps(idx, ensure_ascii=False, indent=1))
+          PY
+          cd pub
+          git init -q -b dist
+          git config user.name "minp-bot"; git config user.email "minp-bot@users.noreply.github.com"
+          git add -A; git commit -q -m "Adresser uppdaterade $(date -u +%Y-%m-%d)" || exit 0
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dist
+          for f in addr/*.json; do curl -s -o /dev/null "https://purge.jsdelivr.net/gh/${{ github.repository }}@dist/$f" || true; done
