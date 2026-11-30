@@ -1,0 +1,119 @@
+"""Engångs-/återkommande inställningar för Min P:s Supabase-projekt via Management API.
+
+Körs av .github/workflows/backend.yml. Skriver aldrig ut hemligheter.
+- skapar VAPID-nycklar för push om de saknas (sparas i private.app_keys)
+- ställer in inloggning: e-postkod, anonyma användare (för push utan konto), minp.se som adress
+- om RESEND_API_KEY finns: egen SMTP via Resend och svenska mejlmallar
+- röktest
+"""
+import json, os, subprocess, sys, urllib.request, urllib.error
+
+REF = os.environ['REF']
+TOKEN = os.environ['SUPABASE_ACCESS_TOKEN']
+API = f'https://api.supabase.com/v1/projects/{REF}'
+PUB = os.environ.get('PUBLISHABLE', '')
+
+
+def call(method, url, body=None, headers=None):
+    h = {'Authorization': f'Bearer {TOKEN}', 'Content-Type': 'application/json', 'User-Agent': 'minp-setup'}
+    h.update(headers or {})
+    req = urllib.request.Request(url, method=method, headers=h,
+                                 data=None if body is None else json.dumps(body).encode())
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            t = r.read().decode()
+            return r.status, (json.loads(t) if t.strip().startswith(('{', '[')) else t)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()[:500]
+
+
+def query(q):
+    s, r = call('POST', f'{API}/database/query', {'query': q})
+    if s >= 300:
+        sys.exit(f'SQL-fel {s}: {r}')
+    return r
+
+
+# 1. VAPID
+have = query("select count(*)::int as n from private.app_keys where k in ('vapid_public','vapid_private')")
+if have[0]['n'] < 2:
+    out = subprocess.run(['npx', '-y', 'web-push@3.6.7', 'generate-vapid-keys', '--json'],
+                         capture_output=True, text=True, check=True).stdout
+    k = json.loads(out)
+    pub, priv = k['publicKey'], k['privateKey']
+    assert all(c.isalnum() or c in '-_' for c in pub + priv)
+    query(f"insert into private.app_keys(k,v) values ('vapid_public','{pub}'),('vapid_private','{priv}') "
+          "on conflict (k) do nothing")
+    print('VAPID-nycklar skapade')
+else:
+    print('VAPID-nycklar finns redan')
+
+# 2. Inloggning
+base = {
+    'site_url': 'https://minp.se',
+    'uri_allow_list': 'https://minp.se/**,https://www.minp.se/**,https://min-p.netlify.app/**,http://localhost:8000/**',
+    'external_anonymous_users_enabled': True,
+    'external_email_enabled': True,
+    'mailer_autoconfirm': False,
+    'mailer_otp_length': 6,
+    'mailer_otp_exp': 900,
+    'jwt_exp': 3600,
+}
+s, r = call('PATCH', f'{API}/config/auth', base)
+print('Inloggningsinställningar:', s, '' if s < 300 else r)
+
+resend = os.environ.get('RESEND_API_KEY', '')
+if resend:
+    mail = lambda rubrik: f'''<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:480px;margin:0 auto;padding:20px;color:#14243a">
+<div style="background:#0a55a8;color:#fff;border-radius:12px;padding:14px 18px;font-size:20px;font-weight:800">Min P</div>
+<p style="font-size:16px">{rubrik}</p>
+<p style="font-size:34px;font-weight:800;letter-spacing:6px;margin:10px 0">{{{{ .Token }}}}</p>
+<p style="color:#5b6b80;font-size:14px">Skriv in koden i appen. Den gäller i 15 minuter. Har du inte bett om koden kan du strunta i mejlet.</p>
+<p style="color:#5b6b80;font-size:13px">Min P · <a href="https://minp.se">minp.se</a> · support@minp.se</p></div>'''
+    smtp = {
+        'smtp_admin_email': 'no-reply@minp.se',
+        'smtp_sender_name': 'Min P',
+        'smtp_host': 'smtp.resend.com',
+        'smtp_port': '465',
+        'smtp_user': 'resend',
+        'smtp_pass': resend,
+        'smtp_max_frequency': 30,
+        'rate_limit_email_sent': 100,
+        'mailer_subjects_magic_link': 'Din kod till Min P',
+        'mailer_templates_magic_link_content': mail('Här är din inloggningskod:'),
+        'mailer_subjects_confirmation': 'Din kod till Min P',
+        'mailer_templates_confirmation_content': mail('Välkommen! Här är koden för att skapa ditt konto:'),
+        'mailer_subjects_email_change': 'Bekräfta din e-post för Min P',
+        'mailer_templates_email_change_content': mail('Här är koden för att bekräfta din nya e-postadress:'),
+    }
+    s, r = call('PATCH', f'{API}/config/auth', smtp)
+    print('E-post via Resend:', s, '' if s < 300 else r)
+else:
+    print('RESEND_API_KEY saknas ännu: Supabase skickar en inloggningslänk med sin standardmall.')
+
+# 3. Röktest
+print('Cron-jobb:', query("select jobname, schedule, active from cron.job"))
+print('Tabeller:', [r['t'] for r in query(
+    "select table_name as t from information_schema.tables where table_schema='public' order by 1")])
+if PUB:
+    url = f'https://{REF}.supabase.co'
+    s, r = call('POST', f'{url}/rest/v1/rpc/vapid_public', {}, {'apikey': PUB, 'Authorization': f'Bearer {PUB}'})
+    print('vapid_public (publik nyckel):', s, r if s < 300 else r)
+    s, r = call('POST', f'{url}/auth/v1/signup', {}, {'apikey': PUB, 'Authorization': f'Bearer {PUB}'})
+    if s < 300 and isinstance(r, dict) and r.get('access_token'):
+        at = r['access_token']
+        hdr = {'apikey': PUB, 'Authorization': f'Bearer {at}'}
+        s2, r2 = call('POST', f'{url}/rest/v1/rpc/set_reminders',
+                      {'p_key': 'test', 'p_items': []}, hdr)
+        print('Anonym inloggning + set_reminders:', s2, r2)
+        s3, r3 = call('POST', f'{url}/rest/v1/rpc/ensure_household', {}, hdr)
+        print('ensure_household som anonym (ska nekas):', s3, str(r3)[:120])
+        query(f"delete from auth.users where id = '{r['user']['id']}'")
+    else:
+        print('Anonym inloggning misslyckades:', s, str(r)[:300])
+    cron = query("select v from private.app_keys where k='cron'")[0]['v']
+    print(f'::add-mask::{cron}')
+    s, r = call('POST', f'{url}/functions/v1/push-tick', {}, {'x-cron': cron, 'apikey': PUB})
+    print('push-tick:', s, r)
+    s, r = call('POST', f'{url}/functions/v1/push-tick', {}, {'x-cron': 'fel', 'apikey': PUB})
+    print('push-tick med fel nyckel (ska vara 401):', s)
