@@ -61,6 +61,10 @@ base = {
 }
 s, r = call('PATCH', f'{API}/config/auth', base)
 print('Inloggningsinställningar:', s, '' if s < 300 else r)
+s, cur = call('GET', f'{API}/config/auth')
+if s < 300:
+    print('Kontroll:', {k: cur.get(k) for k in ['external_anonymous_users_enabled', 'mailer_otp_length', 'site_url', 'smtp_host']})
+import time; time.sleep(8)
 
 resend = os.environ.get('RESEND_API_KEY', '')
 if resend:
