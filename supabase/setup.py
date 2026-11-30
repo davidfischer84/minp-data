@@ -121,3 +121,45 @@ if PUB:
     print('push-tick:', s, r)
     s, r = call('POST', f'{url}/functions/v1/push-tick', {}, {'x-cron': 'fel', 'apikey': PUB})
     print('push-tick med fel nyckel (ska vara 401):', s)
+
+# 4. Röktest av konto, familj och radnivåsäkerhet med två tillfälliga testanvändare
+if PUB:
+    s, keys = call('GET', f'{API}/api-keys?reveal=true')
+    srv = next((k.get('api_key') for k in (keys if isinstance(keys, list) else [])
+                if k.get('name') == 'service_role' or k.get('type') == 'secret'), None)
+    if not srv:
+        print('Kontotest hoppas över (ingen servicenyckel):', s)
+    else:
+        print(f'::add-mask::{srv}')
+        url = f'https://{REF}.supabase.co'
+        adm = {'apikey': srv, 'Authorization': f'Bearer {srv}'}
+        import secrets as _s
+        users = []
+        try:
+            for n in ('a', 'b'):
+                em, pw = f'minp-test-{n}-{_s.token_hex(4)}@example.com', _s.token_urlsafe(18)
+                s, u = call('POST', f'{url}/auth/v1/admin/users', {'email': em, 'password': pw, 'email_confirm': True}, adm)
+                assert s < 300, (s, u)
+                users.append(u['id'])
+                s, t = call('POST', f'{url}/auth/v1/token?grant_type=password', {'email': em, 'password': pw}, {'apikey': PUB})
+                assert s < 300, (s, t)
+                globals()['tok_' + n] = {'apikey': PUB, 'Authorization': f"Bearer {t['access_token']}"}
+            A, B = tok_a, tok_b
+            s, ha = call('POST', f'{url}/rest/v1/rpc/ensure_household', {}, A); print('A familj:', s)
+            s, _ = call('POST', f'{url}/rest/v1/vehicles', {'household_id': ha, 'reg': 'ABC 123', 'name': 'Test'}, {**A, 'Prefer': 'return=minimal'}); print('A lägger till bil:', s)
+            s, hb = call('POST', f'{url}/rest/v1/rpc/ensure_household', {}, B)
+            s, v = call('GET', f'{url}/rest/v1/vehicles?select=reg', None, B); print('B ser A:s bil före inbjudan (ska vara []):', v)
+            s, _ = call('POST', f'{url}/rest/v1/vehicles', {'household_id': ha, 'reg': 'HAX 666'}, {**B, 'Prefer': 'return=minimal'}); print('B skriver i A:s familj (ska nekas):', s)
+            s, code = call('POST', f'{url}/rest/v1/rpc/create_invite', {}, A); print('Inbjudningskod skapad:', s, len(str(code)))
+            s, hj = call('POST', f'{url}/rest/v1/rpc/join_household', {'p_code': code}, B); print('B går med:', s, hj == ha)
+            s, v = call('GET', f'{url}/rest/v1/vehicles?select=reg', None, B); print('B ser nu bilen:', v)
+            s, m = call('GET', f'{url}/rest/v1/members?select=role', None, B); print('Medlemmar:', m)
+            s, r = call('POST', f'{url}/rest/v1/rpc/request_welcome', {}, A); print('Välkomstmejl begärt:', s, r)
+            s, r = call('POST', f'{url}/rest/v1/rpc/delete_me', {}, B); print('B raderar sitt konto:', s); users.remove(users[1]) if s < 300 else None
+            s, m = call('GET', f'{url}/rest/v1/members?select=role', None, A); print('Kvar i familjen:', m)
+        except AssertionError as e:
+            print('Kontotest misslyckades:', e)
+        finally:
+            for uid in users:
+                call('DELETE', f'{url}/auth/v1/admin/users/{uid}', None, adm)
+            print('Testanvändare borttagna')
