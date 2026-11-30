@@ -27,6 +27,8 @@ jobs:
           [ -n "$SUPABASE_DB_PASSWORD" ] || { echo "::error::SUPABASE_DB_PASSWORD saknas"; exit 1; }
           echo "Resend: $([ -n "$RESEND_API_KEY" ] && echo finns || echo saknas)  NOBIL: $([ -n "$NOBIL_API_KEY" ] && echo finns || echo saknas)"
       - uses: supabase/setup-cli@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           version: latest
       - name: Länka projektet
