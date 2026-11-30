@@ -1,0 +1,8 @@
+# Min P – Supabase-projekt (driftsätts via .github/workflows/backend.yml)
+project_id = "minp"
+
+[functions.push-tick]
+verify_jwt = false
+
+[functions.welcome]
+verify_jwt = false

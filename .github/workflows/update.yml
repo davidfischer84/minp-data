@@ -62,3 +62,9 @@ jobs:
             curl -s -o /dev/null "https://purge.jsdelivr.net/gh/${{ github.repository }}@dist/$f" || true
           done
           echo "Publicerat."
+      - name: Håll Supabase vaket
+        if: always()
+        run: |
+          curl -s -o /dev/null -w "Supabase: %{http_code}\n" -X POST \
+            -H "apikey: sb_publishable_owK1l_P5FznWYHyuvFoLrQ_3thJv4zz" -H "Content-Type: application/json" \
+            https://jubapugnyuapceyqmhik.supabase.co/rest/v1/rpc/vapid_public -d '{}' || true
