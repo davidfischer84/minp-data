@@ -34,13 +34,13 @@ jobs:
       - name: Databas (migreringar)
         run: supabase db push --linked --include-all --yes
       - name: Funktioner
-        run: supabase functions deploy --project-ref "$REF" --no-verify-jwt --use-api
+        run: supabase functions deploy --project-ref "$REF" --no-verify-jwt --use-api --yes
       - name: Hemligheter till funktionerna
         run: |
           args=""
           [ -n "$RESEND_API_KEY" ] && args="$args RESEND_API_KEY=$RESEND_API_KEY"
           [ -n "$NOBIL_API_KEY" ] && args="$args NOBIL_API_KEY=$NOBIL_API_KEY"
-          if [ -n "$args" ]; then supabase secrets set --project-ref "$REF" $args >/dev/null && echo "satta"; else echo "inga ännu"; fi
+          if [ -n "$args" ]; then supabase secrets set --project-ref "$REF" --yes $args >/dev/null && echo "satta"; else echo "inga ännu"; fi
       - uses: actions/setup-node@v4
         with:
           node-version: 20
