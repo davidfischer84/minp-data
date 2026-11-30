@@ -23,21 +23,23 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - name: Hämta adresser från OpenStreetMap
+      - name: Verktyg
+        run: sudo apt-get install -y -q osmium-tool >/dev/null && pip install -q shapely
+      - name: Hämta OSM-utdrag för Sverige (Geofabrik)
+        run: |
+          curl -sSfL --retry 3 -o /tmp/se.pbf https://download.geofabrik.de/europe/sweden-latest.osm.pbf
+          ls -lh /tmp/se.pbf
+      - name: Kommungränser och adresser
+        run: |
+          osmium tags-filter /tmp/se.pbf r/admin_level=7 -o /tmp/adm.pbf --overwrite
+          osmium export /tmp/adm.pbf -o /tmp/adm.geojson --geometry-types=polygon --overwrite
+          osmium tags-filter /tmp/se.pbf nwr/addr:housenumber -o /tmp/addr.pbf --overwrite
+          osmium export /tmp/addr.pbf -f geojsonseq -o /tmp/addr.geojsonseq --geometry-types=point,polygon --overwrite
+          ls -lh /tmp/adm.geojson /tmp/addr.geojsonseq
+      - name: Adresser per kommun
         env:
           ONLY: ${{ inputs.only }}
-        run: |
-          mkdir -p addr
-          python3 - <<'PY'
-          import json, os, subprocess, sys, time
-          k = json.load(open('pipeline/kommuner.json'))
-          only = [x.strip() for x in os.environ.get('ONLY', '').split(',') if x.strip()]
-          for kod, v in k.items():
-              if only and kod not in only: continue
-              r = subprocess.run([sys.executable, 'pipeline/fetch_osm_addr.py', kod, v[0], f'addr/{kod}.json'])
-              if r.returncode: print('FEL', v[0], flush=True)
-              time.sleep(10)
-          PY
+        run: python pipeline/build_osm_addr.py /tmp/adm.geojson /tmp/addr.geojsonseq pipeline/kommuner.json addr "$ONLY"
       - name: Publicera till dist/addr
         run: |
           git fetch --depth 1 origin dist
