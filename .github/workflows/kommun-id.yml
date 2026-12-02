@@ -1,0 +1,24 @@
+name: Slå upp kommun-id (RDT)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ids:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Slå upp id för poster med id 0 i pipeline/kommuner.json
+        run: python pipeline/resolve_ids.py pipeline/kommuner.json
+      - name: Spara
+        run: |
+          git config user.name "minp-bot"; git config user.email "minp-bot@users.noreply.github.com"
+          git add pipeline/kommuner.json
+          git commit -m "Kommun-id uppslagna från RDT-katalogen" || exit 0
+          git push

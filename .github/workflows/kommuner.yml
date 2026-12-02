@@ -28,7 +28,7 @@ jobs:
           import json, os
           k = json.load(open('pipeline/kommuner.json'))
           only = [x.strip() for x in os.environ.get('ONLY', '').split(',') if x.strip()]
-          items = [{'kod': c, 'namn': v[0], 'id': v[1]} for c, v in k.items() if not only or c in only]
+          items = [{'kod': c, 'namn': v[0], 'id': v[1]} for c, v in k.items() if v[1] and (not only or c in only)]
           print('matrix=' + json.dumps({'include': items}))
           PY
         env:
