@@ -23,23 +23,23 @@ def pairs(name):
     for m in re.finditer(r'<description>\s*(?:\d+;)?' + n + r'\s*</description>\s*<code>\s*(\d+)(?:\.0+)?\s*</code>', dk): out.append((m.start(), m.group(1)))
     return sorted(out)
 
-anch = {'Göteborg': '172', 'Huddinge': '23'}
-pos = []
-for nm, code in anch.items():
-    h = pairs(nm); print('ankare', nm, h[:6])
-    pos += [p for p, c in h if c == code]
-if len(pos) < 2:
+# Kommunlistans område bestäms av alla kända kommuner (namn + id) i kommuner.json: träffar med rätt kod.
+known = []
+for kod, v in kom.items():
+    if v[1]:
+        known += [p for p, c in pairs(v[0]) if c == str(v[1])]
+print('kända kommuner hittade:', len(known), 'av', sum(1 for v in kom.values() if v[1]))
+if len(known) < 20:
     i = dk.find('Göteborg'); print('sammanhang:', dk[max(0, i - 300):i + 200] if i >= 0 else 'Göteborg finns inte i katalogen')
-    sys.exit('hittade inte kommunlistan (23=Huddinge, 172=Göteborg)')
-center = sum(pos) / len(pos)
+    sys.exit('hittade inte kommunlistan')
+lo, hi = min(known) - 1500, max(known) + 1500
+print('kommunlistan ligger mellan tecken', lo, 'och', hi)
 bad = False
 for kod, v in todo.items():
-    h = pairs(v[0]); print(v[0], h)
-    if not h:
-        print('FEL: ingen träff för', v[0]); bad = True; continue
-    p, c = min(h, key=lambda x: abs(x[0] - center))
-    if abs(p - center) > 60000:
-        print('FEL: närmaste träff för', v[0], 'ligger för långt från kommunlistan'); bad = True; continue
-    kom[kod][1] = int(c); print('=>', v[0], kod, c)
+    h = [(p, c) for p, c in pairs(v[0]) if lo <= p <= hi]
+    print(v[0], 'träffar i kommunlistan:', h, '(alla:', pairs(v[0]), ')')
+    if len(h) != 1:
+        print('FEL: förväntade exakt en träff för', v[0]); bad = True; continue
+    kom[kod][1] = int(h[0][1]); print('=>', v[0], kod, h[0][1])
 if bad: sys.exit(1)
 json.dump(kom, open(path, 'w'), ensure_ascii=False)
