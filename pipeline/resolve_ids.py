@@ -19,8 +19,8 @@ print('katalog', len(dk), 'tecken')
 
 def pairs(name):
     n = re.escape(name); out = []
-    for m in re.finditer(r'<code>\s*(\d+)(?:\.0+)?\s*</code>\s*<description>\s*' + n + r'\s*</description>', dk): out.append((m.start(), m.group(1)))
-    for m in re.finditer(r'<description>\s*' + n + r'\s*</description>\s*<code>\s*(\d+)(?:\.0+)?\s*</code>', dk): out.append((m.start(), m.group(1)))
+    for m in re.finditer(r'<code>\s*(\d+)(?:\.0+)?\s*</code>\s*<description>\s*(?:\d+;)?' + n + r'\s*</description>', dk): out.append((m.start(), m.group(1)))
+    for m in re.finditer(r'<description>\s*(?:\d+;)?' + n + r'\s*</description>\s*<code>\s*(\d+)(?:\.0+)?\s*</code>', dk): out.append((m.start(), m.group(1)))
     return sorted(out)
 
 anch = {'Göteborg': '172', 'Huddinge': '23'}
