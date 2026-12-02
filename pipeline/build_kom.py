@@ -145,11 +145,16 @@ def links(gpkg, ids):
             g = linemerge(g)
             if g.geom_type != 'LineString': g = max(g.geoms, key=lambda q: q.length)
         return g
+    try:
+        gcol = c.execute("select column_name from gpkg_geometry_columns where table_name = 'Net_VAG_Link'").fetchone()[0]
+    except Exception:
+        gcol = 'geom'
+    print('geometrikolumn:', gcol, flush=True)
     out = {}
     ids = list(ids)
     for i in range(0, len(ids), 900):
         chunk = ids[i:i + 900]; q = ','.join('?' * len(chunk))
-        for oid, sm, em, g in c.execute(f'select LINKSEQUENCE_OID, START_MEASURE, END_MEASURE, geom from Net_VAG_Link where LINKSEQUENCE_OID in ({q}) and VALID_TO >= 20260101', chunk):
+        for oid, sm, em, g in c.execute(f'select LINKSEQUENCE_OID, START_MEASURE, END_MEASURE, "{gcol}" from Net_VAG_Link where LINKSEQUENCE_OID in ({q}) and VALID_TO >= 20260101', chunk):
             out.setdefault(oid, []).append((sm, em, geom(g)))
     for k in out: out[k].sort(key=lambda x: x[0])
     return out, tr
