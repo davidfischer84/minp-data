@@ -9,3 +9,6 @@ verify_jwt = false
 
 [functions.nobil-rt]
 verify_jwt = false
+
+[functions.feedback-mail]
+verify_jwt = false
