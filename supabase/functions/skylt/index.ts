@@ -1,12 +1,14 @@
 // Läser en parkeringsskylt på en bild med Claude och svarar med JSON-texten.
 // GET  -> {on:true} om funktionen är påslagen (ANTHROPIC_API_KEY finns), så appen vet om knappen ska visas.
-// POST {prompt, image(base64 jpeg)} -> {text}. Begränsas per IP och totalt per dygn.
+// POST {prompt, image(base64 jpeg)} -> {text}. Kräver inloggad användare med e-post (inte anonym).
+// Begränsas per användare (gratis), per IP och totalt per dygn.
 import postgres from 'npm:postgres@3.4.5';
 
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 1 });
 const KEY = Deno.env.get('ANTHROPIC_API_KEY');
 const MODEL = Deno.env.get('SKYLT_MODEL') || 'claude-sonnet-5-5';
-const PER_IP = +(Deno.env.get('SKYLT_PER_IP') || 15);
+const PER_USER = +(Deno.env.get('SKYLT_PER_USER') || 3);
+const PER_IP = +(Deno.env.get('SKYLT_PER_IP') || 30);
 const TOTAL = +(Deno.env.get('SKYLT_TOTAL') || 400);
 const PREFIX = 'Du tolkar svenska parkeringsskyltar på bilden åt en bilist.';
 const CORS = {
@@ -24,9 +26,16 @@ async function sha(s: string) {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  if (req.method === 'GET') return out({ on: !!KEY });
+  if (req.method === 'GET') return out({ on: !!KEY, perUser: PER_USER });
   if (req.method !== 'POST') return out({ error: 'metod' }, 405);
   if (!KEY) return out({ error: 'av' }, 503);
+
+  const tok = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const ur = tok ? await fetch(Deno.env.get('SUPABASE_URL') + '/auth/v1/user', {
+    headers: { apikey: Deno.env.get('SUPABASE_ANON_KEY') || '', Authorization: 'Bearer ' + tok },
+  }).catch(() => null) : null;
+  const user = ur && ur.ok ? await ur.json().catch(() => null) : null;
+  if (!user || !user.id || user.is_anonymous) return out({ error: 'inlogg' }, 401);
 
   const b = await req.json().catch(() => null);
   const prompt = b && typeof b.prompt === 'string' ? b.prompt : '';
@@ -36,13 +45,19 @@ Deno.serve(async (req) => {
 
   const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'okand';
   const who = await sha('skylt|' + ip);
+  const uid = 'u:' + user.id;
+  const [me] = await sql`
+    insert into private.skylt_use (who, n) values (${uid}, 1)
+    on conflict (day, who) do update set n = private.skylt_use.n + 1 returning n`;
+  const undo = (ids: string[]) => sql`update private.skylt_use set n = n - 1 where day = (now() at time zone 'utc')::date and who in ${sql(ids)}`;
+  if (me.n > PER_USER) { await undo([uid]); return out({ error: 'gräns', perUser: PER_USER }, 429); }
   const [mine] = await sql`
     insert into private.skylt_use (who, n) values (${who}, 1)
     on conflict (day, who) do update set n = private.skylt_use.n + 1 returning n`;
   const [tot] = await sql`
     insert into private.skylt_use (who, n) values ('_alla', 1)
     on conflict (day, who) do update set n = private.skylt_use.n + 1 returning n`;
-  if (mine.n > PER_IP || tot.n > TOTAL) return out({ error: 'gräns' }, 429);
+  if (mine.n > PER_IP || tot.n > TOTAL) { await undo([uid, who, '_alla']); return out({ error: 'gräns' }, 429); }
 
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -61,6 +76,7 @@ Deno.serve(async (req) => {
   });
   if (!r.ok) {
     console.error('anthropic', r.status, (await r.text()).slice(0, 300));
+    await undo([uid, who, '_alla']);
     return out({ error: 'tolk' }, 502);
   }
   const j = await r.json();
