@@ -12,3 +12,6 @@ verify_jwt = false
 
 [functions.feedback-mail]
 verify_jwt = false
+
+[functions.skylt]
+verify_jwt = false
