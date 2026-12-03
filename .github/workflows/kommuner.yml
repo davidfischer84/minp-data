@@ -115,7 +115,7 @@ jobs:
           for f in glob.glob('pub/kom/*.json'):
               if f.endswith('index.json'): continue
               d = json.load(open(f)); kod = os.path.basename(f)[:4]
-              idx[kod] = {'namn': k.get(kod, ['?'])[0], 'updated': d['updated'], **d['stats']}
+              idx[kod] = {'namn': k.get(kod, ['?'])[0], 'updated': d['updated'], **d['stats'], 'fee': sum(1 for r in d['rules'] if r.get('fee'))}
           json.dump(idx, open('pub/kom/index.json', 'w'), ensure_ascii=False, indent=1)
           print(json.dumps(idx, ensure_ascii=False, indent=1))
           PY
