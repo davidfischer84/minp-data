@@ -20,6 +20,7 @@ jobs:
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       NOBIL_API_KEY: ${{ secrets.NOBIL_API_KEY }}
       ENOVA_API_KEY: ${{ secrets.ENOVA_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: Kontrollera secrets
@@ -44,6 +45,7 @@ jobs:
           [ -n "$RESEND_API_KEY" ] && args="$args RESEND_API_KEY=$RESEND_API_KEY"
           [ -n "$NOBIL_API_KEY" ] && args="$args NOBIL_API_KEY=$NOBIL_API_KEY"
           [ -n "$ENOVA_API_KEY" ] && args="$args ENOVA_API_KEY=$ENOVA_API_KEY"
+          [ -n "$ANTHROPIC_API_KEY" ] && args="$args ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY"
           if [ -n "$args" ]; then supabase secrets set --project-ref "$REF" --yes $args >/dev/null && echo "satta"; else echo "inga ännu"; fi
       - uses: actions/setup-node@v4
         with:
