@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     headers: { 'x-api-key': KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 900,
+      max_tokens: 2048,
       messages: [{
         role: 'user',
         content: [
@@ -81,5 +81,8 @@ Deno.serve(async (req) => {
   }
   const j = await r.json();
   const text = (j.content || []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('');
-  return out({ text });
+  if (j.stop_reason !== 'end_turn' || !text.includes('{')) {
+    console.error('skylt-svar', j.stop_reason, JSON.stringify(j.usage || {}), text.slice(0, 300));
+  }
+  return out({ text, stop: j.stop_reason || '' });
 });
