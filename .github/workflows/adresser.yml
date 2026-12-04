@@ -54,7 +54,7 @@ jobs:
               kod = os.path.basename(f)[:4]; d = json.load(open(f))
               n = sum(len(v) for v in d.values())
               old = idx.get(kod, {}).get('adresser', 0)
-              if n < 200 or n < 0.8 * old:
+              if n < 10 or n < 0.8 * old:
                   print('hoppar över', kod, n, 'mot', old); continue
               shutil.copy(f, f'pub/addr/{kod}.json')
               idx[kod] = {'namn': k.get(kod, ['?'])[0], 'gator': len(d), 'adresser': n}
