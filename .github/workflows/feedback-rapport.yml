@@ -1,0 +1,27 @@
+name: Felrapporter per stad (veckomejl)
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'   # måndagar ca 07:17 svensk vintertid
+  workflow_dispatch:
+    inputs:
+      skicka:
+        description: 'Skicka mejlet (ja/nej)'
+        default: 'ja'
+
+jobs:
+  rapport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ secrets.SUPABASE_PROJECT_REF || 'jubapugnyuapceyqmhik' }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      FEEDBACK_TO: ${{ secrets.FEEDBACK_TO }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Rapport
+        run: |
+          if [ "${{ inputs.skicka }}" = "nej" ]; then python pipeline/feedback_rapport.py; else python pipeline/feedback_rapport.py --skicka; fi
