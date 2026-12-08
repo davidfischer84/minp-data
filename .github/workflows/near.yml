@@ -1,0 +1,71 @@
+name: Korsningar och övergångsställen för kommunerna (OSM)
+
+on:
+  schedule:
+    - cron: '41 4 3 * *'   # den 3:e varje månad
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Bara dessa kommunkoder (komma-separerat), tomt = alla'
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  near:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: update
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Verktyg
+        run: sudo apt-get install -y -q osmium-tool >/dev/null && pip install -q shapely osmium
+      - name: Hämta OSM-utdrag för Sverige (Geofabrik)
+        run: |
+          curl -sSfL --retry 5 --retry-delay 30 -o /tmp/se.pbf https://download.geofabrik.de/europe/sweden-latest.osm.pbf
+          ls -lh /tmp/se.pbf
+      - name: Kommungränser, vägar och punkter
+        run: |
+          osmium tags-filter /tmp/se.pbf r/admin_level=7 -o /tmp/adm.pbf --overwrite
+          osmium export /tmp/adm.pbf -o /tmp/adm.geojson --geometry-types=polygon --overwrite
+          osmium tags-filter /tmp/se.pbf \
+            w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,living_street,road,motorway_link,trunk_link,primary_link,secondary_link,tertiary_link,pedestrian \
+            n/highway=crossing,bus_stop n/railway=level_crossing \
+            -o /tmp/roads.pbf --overwrite
+          ls -lh /tmp/adm.geojson /tmp/roads.pbf
+      - name: Punkter per kommun
+        env:
+          ONLY: ${{ inputs.only }}
+        run: python pipeline/build_osm_near.py /tmp/adm.geojson /tmp/roads.pbf pipeline/kommuner.json near "$ONLY"
+      - name: Publicera till dist/near
+        run: |
+          git fetch --depth 1 origin dist
+          mkdir -p pub && git --work-tree=pub checkout origin/dist -- . && git reset -q
+          mkdir -p pub/near
+          python3 - <<'PY'
+          import json, glob, os, shutil
+          ip = 'pub/near/index.json'
+          idx = json.load(open(ip)) if os.path.exists(ip) else {}
+          new = json.load(open('near/_index.json'))
+          for kod, v in new.items():
+              n = v['overgang'] + v['buss'] + v['plan'] + v['korsning']
+              old = idx.get(kod, {})
+              on = sum(old.get(k, 0) for k in ('overgang', 'buss', 'plan', 'korsning'))
+              if n < 5 or n < 0.8 * on:
+                  print('hoppar över', kod, n, 'mot', on); continue
+              shutil.copy(f'near/{kod}.json', f'pub/near/{kod}.json')
+              idx[kod] = v
+          json.dump(idx, open(ip, 'w'), ensure_ascii=False, indent=1)
+          print(json.dumps(idx, ensure_ascii=False, indent=1))
+          PY
+          cd pub
+          git init -q -b dist
+          git config user.name "minp-bot"; git config user.email "minp-bot@users.noreply.github.com"
+          git add -A; git commit -q -m "Korsningar m.m. uppdaterade $(date -u +%Y-%m-%d)" || exit 0
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dist
+          for f in near/*.json; do curl -s -o /dev/null "https://purge.jsdelivr.net/gh/${{ github.repository }}@dist/$f" || true; done
