@@ -1,0 +1,35 @@
+"""Malmö stads öppna data ”Parkeringsavgifter” (GeoJSON per gatusträcka) -> malmo/avgifter.json.
+
+Användning: python build_malmo.py IN.geojson UT.json
+Ut: {"updated": ..., "taxa": [texter], "bo": [koder], "segs": [[taxaIdx, boIdx|-1, platser, [lon*1e5, lat*1e5, ...]], ...]}
+"""
+import json, sys, collections, datetime
+
+def coords(g):
+    if g['type'] == 'LineString': return [g['coordinates']]
+    if g['type'] == 'MultiLineString': return g['coordinates']
+    return []
+
+def main(src, out):
+    d = json.load(open(src, encoding='utf-8'))
+    fs = d['features']
+    print('objekt', len(fs))
+    print('fält', sorted({k for f in fs for k in (f.get('properties') or {})}))
+    T = collections.Counter((f['properties'].get('taxa') or '').strip() for f in fs)
+    B = collections.Counter((f['properties'].get('boendeomradekod') or '').strip() for f in fs)
+    print('taxor', len(T)); [print('  %5d %s' % (n, t)) for t, n in T.most_common(60)]
+    print('boendekoder', len(B)); [print('  %5d %s' % (n, t)) for t, n in B.most_common(60)]
+    print('typ', collections.Counter((f['properties'].get('typ_av_parkering') or '').split(' ')[0] for f in fs).most_common(10))
+    taxa = sorted(t for t in T if t); bo = sorted(b for b in B if b)
+    ti = {t: i for i, t in enumerate(taxa)}; bi = {b: i for i, b in enumerate(bo)}
+    segs = []
+    for f in fs:
+        p = f['properties']; t = (p.get('taxa') or '').strip(); b = (p.get('boendeomradekod') or '').strip()
+        for line in coords(f.get('geometry') or {}):
+            flat = [round(v * 1e5) for pt in line for v in pt[:2]]
+            if len(flat) >= 4: segs.append([ti.get(t, -1), bi.get(b, -1), int(p.get('antal_platser') or 0), flat])
+    json.dump({'updated': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'), 'taxa': taxa, 'bo': bo, 'segs': segs},
+              open(out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    print('sträckor', len(segs))
+
+if __name__ == '__main__': main(sys.argv[1], sys.argv[2])

@@ -1,0 +1,34 @@
+name: Malmö parkeringsavgifter (öppna data)
+on:
+  schedule:
+    - cron: '23 3 * * 1'   # måndagar
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publicera till dist (1) eller bara visa sammanfattning (0)'
+        default: '0'
+permissions:
+  contents: write
+jobs:
+  malmo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hämta och bygg
+        run: |
+          curl -sfL --retry 3 -o in.geojson "https://opendata-api.malmo.se/dataset/c06939a6-65b4-4078-9cb5-b49aa48b9140/resource/1a6bd68b-30ca-40a5-9d62-01e2a566982e/download/parkeringsavgifter.geojson"
+          ls -la in.geojson
+          python pipeline/build_malmo.py in.geojson avgifter.json
+          ls -la avgifter.json
+      - name: Publicera till dist
+        if: github.event_name == 'schedule' || inputs.publish == '1'
+        run: |
+          python - <<'P'
+          import json,sys
+          d=json.load(open('avgifter.json'))
+          if len(d['segs'])<1000: sys.exit('för få sträckor, publicerar inte')
+          P
+          git fetch -q origin dist && git worktree add -q d origin/dist && mkdir -p d/malmo && cp avgifter.json d/malmo/avgifter.json
+          cd d && git config user.name minp-bot && git config user.email minp-bot@users.noreply.github.com
+          git add malmo/avgifter.json && (git diff --cached --quiet || (git commit -qm "Malmö avgifter $(date -u +%F)" && git push -q origin HEAD:dist))
+          curl -s -o /dev/null "https://purge.jsdelivr.net/gh/${{ github.repository }}@dist/malmo/avgifter.json" || true
