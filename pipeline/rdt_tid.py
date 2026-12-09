@@ -113,15 +113,15 @@ def _tm(m):
     if f == t: return {'f': None}
     return {'f': f, 't': t}
 
-# Ordningsdagskoder: ersätt med nth/md när texten säger vilken dag det är.
+# Ordningsdagskoder: lägg till nth/md när texten säger vilken dag det är (od behålls så att äldre appversioner fungerar som förut).
 def od_fix(w, txt):
     if 'od' not in w: return w
     t = _clean(txt or '')
     nth = {(int(a), bool(h), DAG[d]) for a, h, d in re.findall(r'(\d)\s*:\s*[ae]\s+(helgfria\s+)?' + DRX + r'\s+i\s+månaden', t.lower())}
     md = {int(a) for a in re.findall(r'(\d{1,2})\s*:\s*[ae]\s+dagen\s+i\s+månaden', t.lower())}
     if len(nth) == 1 and not md:
-        n, hf, d = nth.pop(); w = dict(w); w.pop('od'); w['nth'] = [n, d]
+        n, hf, d = nth.pop(); w = dict(w); w['nth'] = [n, d]
         if hf: w['hf'] = 1
     elif len(md) == 1 and not nth:
-        w = dict(w); w.pop('od'); w['md'] = md.pop()
+        w = dict(w); w['md'] = md.pop()
     return w

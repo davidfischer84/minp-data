@@ -129,7 +129,8 @@ def interpret(m, E):
     # Tidsbestämda förbud där tiden bara finns i texten: tolka texten, annars visar appen ”läs skylten”.
     if r.get('forbid') and not r.get('win') and KTIME.search(t):
         w = rdt_tid.parse(t)
-        if w: r['win'] = w; r['tf'] = r.pop('forbid'); r['tt'] = 1
+        # Sparas som twin (inte win) så att äldre appversioner fortsätter visa ”förbud vissa tider, läs skylten”.
+        if w: r['twin'] = w
     if m.get('valid'): r['from'] = m['valid'][0]
     return r
 
