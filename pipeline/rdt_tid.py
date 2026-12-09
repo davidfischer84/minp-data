@@ -7,7 +7,7 @@ Fönsterformat (samma som build_kom.window):
   f, t  minuter efter midnatt (t = slut)
   d     veckodagar 1=mån..7=sön
   ds    dagslag: 7 = vardag (ej sön/helgdag), 5 = vardag utom dag före sön/helgdag, 16 = dag före sön/helgdag,
-        99 = bara sön- och helgdag (egen kod, bara i twin)
+  sh    1 = bara sön- och helgdagar (d=[7] för äldre appversioner, som då missar helgdagar)
   m     [frånmånad, tillmånad]
   dd    [startdag, slutdag] i start- respektive slutmånaden (bara med m)
   par   1 udda datum, 2 jämna datum, 3 udda veckor, 4 jämna veckor
@@ -36,7 +36,7 @@ def _sentences(t):
 def _days(s):
     s = s.lower()
     w = {}
-    if re.search(r'sön- och helgdag', re.sub(r'före sön- och helgdag(?:ar)?', '', s)): w['ds'] = 99
+    if re.search(r'sön- och helgdag', re.sub(r'före sön- och helgdag(?:ar)?', '', s)): w['d'] = [7]; w['sh'] = 1
     elif re.search(r'vardag(?:ar)?\s+(?:utom|ej)\s+(?:vardag(?:ar)?\s+|dag(?:ar)?\s+)?före\s+sön', s): w['ds'] = 5
     elif re.search(r'(?:vardag(?:ar)?\s+|dag(?:ar)?\s+)före\s+sön', s): w['ds'] = 16
     elif re.search(r'\bvardag(?:ar)?\b', s): w['ds'] = 7
