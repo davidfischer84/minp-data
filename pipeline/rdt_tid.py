@@ -76,10 +76,49 @@ def _clean(t):
     t = re.sub(r'\b\d;\d{4} ?\d{2,5} ?\d{4}\b|\(\d{4} ?\d{4}:\d+\)|\d{4}:\d+', ' ', t)
     return t
 
-def parse(txt):
+INV = [r'övrig tid får (?:fordon )?inte (?:stannas eller )?parkeras\.*',
+       r'parkering (?:är )?(?:dock )?tillåten(?: mot avgift)?(?: under)?',
+       r'(?<=parkering )(?=kl[^.]*?tillåten)']
+
+def parse2(txt, forbid=''):
+    """(tidsfönster, omvänd) för ett tidsbestämt förbud, eller (None, False).
+    Omvänd = förbudet gäller UTANFÖR fönstren (”Kl 07.30–08.30 … Övrig tid får fordon inte parkeras”,
+    ”Parkering är dock tillåten mot avgift under torsdag kl 07–19 …”)."""
+    if not txt: return None, False
+    t = _clean(txt)
+    t = re.sub(r'tillåtelsen ger inte rätt[^.]*\.?|förbudet ger inte rätt[^.]*\.?', ' ', t, flags=re.I)
+    # Göteborgs rubrik ”avgiftsbelagd parkering lokala trafikföreskrifter” säger inget om förbudstiden.
+    t = re.sub(r'(?:avgiftsbelagd parkering|parkeringsavgifter)\s+lokala trafikföreskrifter', ' ', t, flags=re.I)
+    # Undantag för buss eller lastbil (”Buss i linjetrafik inte”, ”Lastbil vid på- och avlastning inte”) gäller inte personbilar.
+    t = re.sub(r'\b(?:buss|lastbil)\b[^.]{0,60}?\binte\b[^.]*\.?', ' ', t, flags=re.I)
+    inv = False
+    if re.search(INV[0], t, re.I):
+        # ”Kl 15–18 … fordon stannas eller parkeras. Övrig tid får fordon inte parkeras”: stoppförbud vissa tider,
+        # parkeringsförbud resten av tiden = parkering är aldrig tillåten.
+        if re.search(r'stann', forbid or '', re.I): return [{'f': 0, 't': 1439}], False
+        return None, False
+    elif re.search(r'parkering (?:är )?(?:dock )?tillåten', t, re.I) or re.search(r'parkering kl \d[^\n]{0,80}?tillåten', t, re.I):
+        inv = True
+        # Bara meningen med tillåtelsen får ha tider/dagar; har övriga meningar egna tider vet vi inte hur de hänger ihop.
+        ss = _sentences(t)
+        if any(TID.search(x) or re.search(DRX + r'|vardag|udda|jämn|datum', x, re.I) for x in ss if not re.search(r'tillåten', x, re.I)): return None, False
+        t = ' '.join(x for x in ss if re.search(r'tillåten', x, re.I))
+        t = re.sub(r'(?:är )?(?:dock )?tillåten(?: avgift| mot avgift)?(?: under)?', ' ', t, flags=re.I)
+        # Avgiften gäller den tillåtna tiden: ”Avgift enligt taxa 2, 2 § allmänna föreskrifter taxor.”
+        t = re.sub(r'avgift enligt taxa[^.]*\.?|\d(?:, \d)* § allmänna föreskrifter taxor\.?', ' ', t, flags=re.I)
+        # Resten av texten får inte ha egna tider eller dagar (då vet vi inte hur de hänger ihop).
+        rest = re.split(r'\bparkering\b', t, flags=re.I)[0]
+        if TID.search(rest) or re.search(DRX + r'|vardag|udda|jämn|datum', rest, re.I): return None, False
+    w = parse(t, cleaned=True)
+    # Omvända regler med n:e veckodag eller datum (”Parkering kl 08–18 4:e tisdagen i månaden tillåten”) är troligen
+    # en städdag där texten blivit fel – hellre ”läs skylten” än ett nej nästan jämt.
+    if w and inv and any(k in x for x in w for k in ('nth', 'md', 'dd', 'm')): return None, False
+    return (w, inv) if w else (None, False)
+
+def parse(txt, cleaned=False):
     """Tidsfönster för ett tidsbestämt förbud, eller None."""
     if not txt: return None
-    t = _clean(txt)
+    t = txt if cleaned else _clean(txt)
     # ”Övrig tid är parkering tillåten / får fordon parkeras (mot avgift)” beskriver bara tiden utanför förbudet.
     t = re.sub(r'övrig tid (?:är parkering tillåten|får fordon parkeras(?: endast)?(?: mot avgift)?)\.*', ' ', t, flags=re.I)
     if SKIP.search(t): return None
@@ -108,12 +147,15 @@ def parse(txt):
         # Flera olika tider: varje mening ska ha högst en tid.
         out = []
         for s in _sentences(t):
-            ms = list(TID.finditer(s))
-            if len(ms) > 1: return None
-            if not ms: continue
-            w = _days(s); w.update(_tm(ms[0]))
-            if w.get('f') is None: return None
-            out.append(w)
+            parts = [s]
+            if len(list(TID.finditer(s))) > 1: parts = re.split(r'(?<!-)\s+och\s+|,\s+(?=\S)', s)
+            for s2 in parts:
+                ms = list(TID.finditer(s2))
+                if len(ms) > 1: return None
+                if not ms: continue
+                w = _days(s2); w.update(_tm(ms[0]))
+                if w.get('f') is None: return None
+                out.append(w)
         return out or None
     w.update(_tm(tm))
     return [w] if w.get('f') is not None else None
@@ -138,3 +180,15 @@ def od_fix(w, txt):
     elif len(md) == 1 and not nth:
         w = dict(w); w['md'] = md.pop()
     return w
+
+VEH = re.compile(r'^\s*(?:får inte\s+)?(tung lastbil|lastbil|motordrivet fordon med tillkopplad släpvagn|fordon med en totalvikt över [\d,]+ ton)\b'
+                 r'|(?<!fordon )\b(tung lastbil|lastbil)\s+(?:stannas eller\s+)?parkeras', re.I)
+
+def vehicle(txt):
+    """Förbud som bara gäller tunga fordon/lastbil/släp (inte personbil): kort etikett, annars None."""
+    m = VEH.search(_clean(txt or ''))
+    if not m: return None
+    v = (m.group(1) or m.group(2)).lower()
+    if 'släpvagn' in v: return 'fordon med släpvagn'
+    if 'totalvikt' in v: return v.replace('fordon med en ', 'fordon med ')
+    return v

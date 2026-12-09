@@ -128,9 +128,11 @@ def interpret(m, E):
         if r.get(key): r[key] = [rdt_tid.od_fix(w, t) for w in r[key]]
     # Tidsbestämda förbud där tiden bara finns i texten: tolka texten, annars visar appen ”läs skylten”.
     if r.get('forbid') and not r.get('win') and KTIME.search(t):
-        w = rdt_tid.parse(t)
+        w, inv = rdt_tid.parse2(t, r.get('forbid'))
         # Sparas som twin (inte win) så att äldre appversioner fortsätter visa ”förbud vissa tider, läs skylten”.
-        if w: r['twin'] = w
+        # tiwin = förbudet gäller utanför fönstren (omvänd regel). veh = förbudet gäller bara tunga fordon/lastbil/släp.
+        if w: r['tiwin' if inv else 'twin'] = w
+    if r.get('forbid') and rdt_tid.vehicle(t): r['veh'] = rdt_tid.vehicle(t)
     if m.get('valid'): r['from'] = m['valid'][0]
     return r
 

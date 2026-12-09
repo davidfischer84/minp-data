@@ -10,9 +10,13 @@ def fix(r):
     for key in ('win', 'pwin', 'lim'):
         if r.get(key): r[key] = [rdt_tid.od_fix(w, t) for w in r[key]]
     if r.get('forbid') and not r.get('win') and KTIME.search(t):
-        w = rdt_tid.parse(t)
-        if w: r['twin'] = w
-        else: r.pop('twin', None)
+        w, inv = rdt_tid.parse2(t, r.get('forbid'))
+        r.pop('twin', None); r.pop('tiwin', None); r.pop('tinv', None)
+        # Omvända regler (förbud UTANFÖR fönstren) i egen nyckel, så att appversionen från 9 dec inte läser dem som förbudstider.
+        if w: r['tiwin' if inv else 'twin'] = w
+    v = rdt_tid.vehicle(t) if r.get('forbid') else None
+    if v: r['veh'] = v
+    else: r.pop('veh', None)
     return r
 
 if __name__ == '__main__':
