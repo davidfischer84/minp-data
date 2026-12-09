@@ -1,0 +1,14 @@
+name: Rensa CDN-cache
+on:
+  workflow_dispatch:
+    inputs:
+      dir:
+        description: 'Mapp i dist (t.ex. kom)'
+        default: 'kom'
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: dist }
+      - run: for f in ${{ inputs.dir }}/*.json; do curl -s -o /dev/null "https://purge.jsdelivr.net/gh/${{ github.repository }}@dist/$f" || true; done
