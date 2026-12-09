@@ -6,7 +6,7 @@ import postgres from 'npm:postgres@3.4.5';
 
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 1 });
 const KEY = Deno.env.get('ANTHROPIC_API_KEY');
-const MODEL = Deno.env.get('SKYLT_MODEL') || 'claude-sonnet-5-5';
+const MODEL = Deno.env.get('SKYLT_MODEL') || 'claude-haiku-5-5';
 const PER_USER = +(Deno.env.get('SKYLT_PER_USER') || 3);
 const PER_IP = +(Deno.env.get('SKYLT_PER_IP') || 30);
 const TOTAL = +(Deno.env.get('SKYLT_TOTAL') || 400);
