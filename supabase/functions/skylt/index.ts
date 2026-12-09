@@ -16,6 +16,12 @@ const CORS = {
   'Access-Control-Allow-Headers': 'apikey, authorization, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 };
+function okJson(t: string) {
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b < a) return false;
+  try { JSON.parse(t.slice(a, b + 1)); return true; } catch { return false; }
+}
+
 const out = (o: unknown, status = 200) =>
   new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
@@ -80,9 +86,27 @@ Deno.serve(async (req) => {
     return out({ error: 'tolk' }, 502);
   }
   const j = await r.json();
-  const text = (j.content || []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('');
+  let text = (j.content || []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('');
   if (j.stop_reason !== 'end_turn' || !text.includes('{')) {
     console.error('skylt-svar', j.stop_reason, JSON.stringify(j.usage || {}), text.slice(0, 300));
+  }
+  // Ogiltig JSON (t.ex. citattecken inne i en sträng): be modellen rätta den, utan bild – kostar nästan inget.
+  if (!okJson(text) && text.includes('{')) {
+    console.error('skylt-json', text.slice(0, 1500));
+    try {
+      const r2 = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'x-api-key': KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({ model: MODEL, max_tokens: 2048, messages: [{ role: 'user', content:
+          'Texten nedan ska vara ett JSON-objekt men är ogiltig. Svara med exakt samma fält och innehåll som giltig JSON, utan något annat. ' +
+          'Byt citattecken inne i textvärden mot ’ eller ta bort dem.\n\n' + text }] }),
+      });
+      if (r2.ok) {
+        const j2 = await r2.json();
+        const t2 = (j2.content || []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('');
+        if (okJson(t2)) text = t2; else console.error('skylt-json-2', t2.slice(0, 600));
+      }
+    } catch (e) { console.error('skylt-json-fel', String(e)); }
   }
   return out({ text, stop: j.stop_reason || '' });
 });
