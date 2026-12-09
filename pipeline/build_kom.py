@@ -8,7 +8,7 @@ Varje regel: {k: 'p'|'a', cit, txt, fee, taxa, forbid, only, max, win:[...], pur
 """
 import gzip, json, re, sqlite3, sys, datetime, os
 sys.path.insert(0, os.path.dirname(__file__))
-import rdt_parse, rdt_catalog, rdt_text
+import rdt_parse, rdt_catalog, rdt_text, rdt_tid
 
 def flat(vals, out=None):
     """Plattar ut ett frasträd: namn -> lista av råa värden (koder/text)."""
@@ -60,6 +60,9 @@ def clean_taxa(s):
     parts += ['Taxa ' + n for n in sorted(set(re.findall(r'(?i)taxa\s+(\d{1,2})\b', t)))]
     if re.search(r'(?i)boende', t): parts.append('Boende')
     return ' + '.join(parts) or None
+
+# Samma test som appens KTIME: texten nämner tider.
+KTIME = re.compile(r"\bkl\.?\s*\d|\d{1,2}[.:]\d{2}\s*[–-]|måndag|tisdag|onsdag|torsdag|fredag|lördag|söndag|vardag|udda|jämn|datum|natt|skoldag|oktober|april|november|maj", re.I)
 
 def interpret(m, E):
     """Tolkar en Mall38 (stanna/parkera) eller Mall44 (ändamålsplats)."""
@@ -120,6 +123,13 @@ def interpret(m, E):
     if not r.get('max') and not r.get('forbid') and not r.get('lim'):
         mt = re.search(r'(\d+)\s*(tim|min)\b', t)
         if mt and re.search(r'(?i)parker', t): r['max'] = int(mt.group(1)) * (60 if mt.group(2) == 'tim' else 1)
+    # Ordningsdagar (”3:e måndagen i månaden”) som veckodag + ordning, så appen kan räkna med dem.
+    for key in ('win', 'pwin', 'lim'):
+        if r.get(key): r[key] = [rdt_tid.od_fix(w, t) for w in r[key]]
+    # Tidsbestämda förbud där tiden bara finns i texten: tolka texten, annars visar appen ”läs skylten”.
+    if r.get('forbid') and not r.get('win') and KTIME.search(t):
+        w = rdt_tid.parse(t)
+        if w: r['win'] = w; r['tf'] = r.pop('forbid'); r['tt'] = 1
     if m.get('valid'): r['from'] = m['valid'][0]
     return r
 
