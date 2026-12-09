@@ -12,9 +12,9 @@ MODELS = (os.environ.get('MODELS') or 'claude-sonnet-5-5,claude-haiku-5-5').spli
 MAXN = int(os.environ.get('MAXN') or 14)
 OUT = 'ut'; os.makedirs(OUT, exist_ok=True)
 UA = {'User-Agent': 'MinP-skylttest/1.0 (https://minp.se; david.fischer.84@protonmail.com)'}
-QUERIES = ['parkeringsskylt', 'parkering avgift skylt Stockholm', 'servicetid parkering', 'boendeparkering skylt',
+QUERIES = ['Stockholm parking sign', 'Göteborg parkering skylt', 'Malmö parking sign', 'P-skiva skylt', 'Parkering avgift tilläggstavla', 'parkeringsskylt', 'parkering avgift skylt Stockholm', 'servicetid parkering', 'boendeparkering skylt',
            'parkering förbjuden skylt Sverige', 'P-skylt tilläggstavla', 'parking sign Sweden', 'Sweden parking sign street']
-PRICE = {'claude-sonnet-5-5': (3.0, 15.0), 'claude-haiku-5-5': (1.0, 5.0)}  # USD per miljon tokens (in, ut), antagna listpriser
+PRICE = {'claude-sonnet-5-5': (2.0, 10.0), 'claude-haiku-5-5': (0.10, 0.50)}  # USD per miljon tokens (in, ut), listpris dec 2026 (Haiku under 100k tokens)
 
 PROMPT = """Du tolkar svenska parkeringsskyltar på bilden åt en bilist. Nu är det onsdag 9 december 2026 kl 10:00. Dagtyp: vardag (tider utan parentes gäller).
 Var skylten står vet vi inte. Om skylten anger en taxa eller zon: skriv priset per timme och vad det kostar för en och två timmar i details.
