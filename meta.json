@@ -1,0 +1,13 @@
+{
+ "updated": "2026-12-12T15:43:37Z",
+ "counts": {
+  "tillaten.json": 20192,
+  "servicedag.json": 12792,
+  "forbud.json": 38894,
+  "lastzon.json": 3244,
+  "andamal.json": 2982,
+  "segs": 33338,
+  "amp": 295
+ },
+ "source": "Stockholms stad, lokala trafikföreskrifter (öppna data)"
+}
