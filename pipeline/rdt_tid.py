@@ -58,8 +58,10 @@ def _days(s):
     elif re.search(r'jämna\s+datum', s): w['par'] = 2
     elif re.search(r'udda\s+veck', s): w['par'] = 3
     elif re.search(r'jämna\s+veck', s): w['par'] = 4
-    m = re.search(r'(?:(\d{1,2})\s+)?' + MRX + r'\s*(?:–|-|till)\s*(?:(\d{1,2})\s+)?' + MRX +
+    m = re.search(r'(?:(\d{1,2})\s+)?' + MRX + r'\s*(?:–|-|till|och)\s*(?:(\d{1,2})\s+)?' + MRX +
                   r'(?:\s+(\d{1,2})(?::[ae])?\s+(\d{1,2})(?::[ae])?(?![\d:]))?', s)
+    # ”och” mellan två månader är ett intervall bara med dagar på båda sidor (”15 oktober och 15 april”), annars en uppräkning.
+    if m and re.search(r'\soch\s', m.group(0)) and not (m.group(1) and m.group(3)): m = None
     one = re.search(r'(\d{1,2})\s*:\s*[ae]\s+' + MRX, s)
     if not m and one and 1 <= int(one.group(1)) <= 31:
         mm = MAN[one.group(2)]; w['m'] = [mm, mm]; w['dd'] = [int(one.group(1))] * 2
@@ -86,7 +88,7 @@ def parse2(txt, forbid=''):
     ”Parkering är dock tillåten mot avgift under torsdag kl 07–19 …”)."""
     if not txt: return None, False
     t = _clean(txt)
-    t = re.sub(r'tillåtelsen ger inte rätt[^.]*\.?|förbudet ger inte rätt[^.]*\.?', ' ', t, flags=re.I)
+    t = re.sub(r'tillåtelsen ger inte rätt[^.]*\.?|förbudet ger inte rätt[^.]*\.?|föreskriften innebär inte tillåtelse[^.]*\.?', ' ', t, flags=re.I)
     # Göteborgs rubrik ”avgiftsbelagd parkering lokala trafikföreskrifter” säger inget om förbudstiden.
     t = re.sub(r'(?:avgiftsbelagd parkering|parkeringsavgifter)\s+lokala trafikföreskrifter', ' ', t, flags=re.I)
     # Undantag för buss eller lastbil (”Buss i linjetrafik inte”, ”Lastbil vid på- och avlastning inte”) gäller inte personbilar.

@@ -61,8 +61,14 @@ def clean_taxa(s):
     if re.search(r'(?i)boende', t): parts.append('Boende')
     return ' + '.join(parts) or None
 
-# Samma test som appens KTIME: texten nämner tider.
-KTIME = re.compile(r"\bkl\.?\s*\d|\d{1,2}[.:]\d{2}\s*[–-]|måndag|tisdag|onsdag|torsdag|fredag|lördag|söndag|vardag|udda|jämn|datum|natt|skoldag|oktober|april|november|maj", re.I)
+# Samma test som appens KTIME: texten nämner tider. Hela ord, så att gatunamn som Majgatan, Fredagsgatan och
+# Nattvägen, och sidor som ”udda adressnummer”, inte räknas som tidsbestämda förbud.
+_SIDE = re.compile(r"\b(?:udda|ojämna|jämna|jämn|ojämn)\s+(?:sida|sidan|nummer|adress\w*|husnummer)\b|\bsidan?\s+med\s+(?:udda|ojämna|jämna)\s+\w+|\b(?:med|på)\s+(?:udda|ojämna|jämna)\s+(?:nummer|sida)\b", re.I)
+_KT = re.compile(r"\bkl\.?\s*\d|\d{1,2}[.:]\d{2}\s*[–-]|\b(?:måndag|tisdag|onsdag|torsdag|fredag|lördag|söndag)(?:ar|en|arna)?\b|\bvardag(?:ar|en)?\b|\b(?:udda|jämn\w*)\b|\bdatum\w*|\bnatt(?:en)?\b|\bskoldag\w*|\b(?:oktober|april|november|maj)\b", re.I)
+class _K:
+    @staticmethod
+    def search(t): return _KT.search(_SIDE.sub(' ', t or ''))
+KTIME = _K()
 
 def interpret(m, E):
     """Tolkar en Mall38 (stanna/parkera) eller Mall44 (ändamålsplats)."""
