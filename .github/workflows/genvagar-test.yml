@@ -1,0 +1,20 @@
+name: Genvägar - prov att signera
+on:
+  push:
+    branches: [genvagar-test]
+permissions:
+  contents: read
+jobs:
+  signera:
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prova Apples egen signering
+        run: |
+          sw_vers
+          for m in anyone people-who-know-me; do for f in tyst bil; do
+            echo "== $m $f"
+            shortcuts sign --mode $m --input genvagar/$f.shortcut --output /tmp/$m-$f.shortcut 2>&1 && echo "exit 0" || echo "exit $?"
+            [ -f /tmp/$m-$f.shortcut ] && { ls -l /tmp/$m-$f.shortcut; head -c 4 /tmp/$m-$f.shortcut | xxd; } || echo "ingen fil"
+          done; done
