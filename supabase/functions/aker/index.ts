@@ -4,6 +4,9 @@
 // GET ?kod=…&lat=…&lon=…&tyst=1   -> ingen påminnelse här framöver (tyst=0 slår på den igen)
 // GET …&t=2026-12-28T10:00        -> räkna som om klockan vore så mycket (svensk tid), för test
 //
+// Genvägen visar svaret om det inte innehåller ordet tyst. Båda stavningarna skickas med, för iPhones tangentbord
+// gör gärna första bokstaven stor.
+//
 // Regel: tyst på bortvalda platser och där Min P vet att det är gratis just nu. Annars påminnelse,
 // alltså både där det är avgift och där Min P saknar uppgifter (t.ex. privata parkeringar).
 //
@@ -198,12 +201,12 @@ Deno.serve(async (req) => {
   }
 
   if (kod) {
-    try { if (await bortvald(kod, lon, lat)) return svar('tyst: bortvald plats'); }
+    try { if (await bortvald(kod, lon, lat)) return svar('tyst: bortvald plats (Tyst)'); }
     catch (e) { console.error('bortvald', String(e)); }
   }
   let l: Lage = 'okant';
   try { l = await laget(lon, lat, klockan(q.get('t'))); } catch (e) { console.error('data', String(e)); }
-  if (l === 'gratis') return svar('tyst: gratis just nu');
+  if (l === 'gratis') return svar('tyst: gratis just nu (Tyst)');
   if (l === 'avgift') return svar('Glöm inte avsluta parkeringen. Här är det avgift just nu.');
   if (l === 'ibland') return svar('Glöm inte avsluta parkeringen. Här är det avgift vissa tider.');
   return svar('Glöm inte avsluta parkeringen, om du har betalat här.');
