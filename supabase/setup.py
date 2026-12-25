@@ -127,6 +127,38 @@ if PUB:
     s, r = call('POST', f'{url}/functions/v1/push-tick', {}, {'x-cron': 'fel', 'apikey': PUB})
     print('push-tick med fel nyckel (ska vara 401):', s)
 
+# 3b. Röktest av 'aker' (påminnelse när bilen startar). Anropas utan nycklar, precis som Genvägar gör. Bara allmänna gator.
+import secrets as _r, urllib.parse as _u
+def _aker(**q):
+    for i in range(4):  # en ny funktion kan behöva några sekunder efter driftsättning
+        try:
+            with urllib.request.urlopen(f'https://{REF}.supabase.co/functions/v1/aker?' + _u.urlencode(q), timeout=40) as r:
+                return r.read().decode()
+        except urllib.error.HTTPError as e:
+            t = f'HTTP {e.code} {e.read().decode()[:160]}'
+        except Exception as e:
+            t = repr(e)[:160]
+        time.sleep(6)
+    return t
+_k, _horn, _valla = 'test-' + _r.token_hex(8), dict(lat='59,31961', lon='18,06744'), dict(lat='58,40024', lon='15,58463')
+_fel = 0
+for _namn, _q, _vill in [
+    ('Hornsgatan vardag 10 (avgift)', dict(_horn, t='2026-12-28T10:00'), 'avgift just nu'),
+    ('Bondegatan söndag 12 (gratis)', dict(lat='59.31316', lon='18.08171', t='2027-01-10T12:00'), 'tyst: gratis'),
+    ('Valla, Linköping (saknar uppgifter)', dict(_valla, t='2026-12-28T10:00'), 'om du har betalat'),
+    ('välj bort', dict(_valla, kod=_k, tyst='1'), 'Klart. Du får ingen'),
+    ('bortvald plats', dict(_valla, kod=_k), 'tyst: bortvald'),
+    ('slå på igen', dict(_valla, kod=_k, tyst='0'), 'Klart. Du får påminnelser'),
+    ('påminnelse igen', dict(_valla, kod=_k), 'Glöm inte'),
+    ('utan position', dict(kod=_k), 'ingen position'),
+]:
+    _s0 = time.time(); _svar = _aker(**_q); _ok = _vill in _svar; _fel += not _ok
+    print('aker', 'OK ' if _ok else 'FEL', f'{time.time() - _s0:.1f}s', _namn, '->', _svar)
+print('aker: rader kvar från testet (ska vara 0):', query(
+    "select count(*)::int as n from private.aker_tyst where who = '" + __import__('hashlib').sha256(('aker|' + _k).encode()).hexdigest()[:32] + "'")[0]['n'])
+if _fel:
+    print(f'::warning::aker: {_fel} röktest misslyckades')
+
 # 4. Röktest av konto, familj och radnivåsäkerhet med två tillfälliga testanvändare
 if PUB:
     s, keys = call('GET', f'{API}/api-keys?reveal=true')

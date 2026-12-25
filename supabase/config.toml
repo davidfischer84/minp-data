@@ -15,3 +15,6 @@ verify_jwt = false
 
 [functions.skylt]
 verify_jwt = false
+
+[functions.aker]
+verify_jwt = false
