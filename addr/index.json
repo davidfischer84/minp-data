@@ -1,0 +1,252 @@
+{
+ "0114": {
+  "namn": "Upplands Väsby",
+  "gator": 183,
+  "adresser": 3393
+ },
+ "0115": {
+  "namn": "Vallentuna",
+  "gator": 195,
+  "adresser": 2855
+ },
+ "0117": {
+  "namn": "Österåker",
+  "gator": 152,
+  "adresser": 1419
+ },
+ "0120": {
+  "namn": "Värmdö",
+  "gator": 935,
+  "adresser": 14984
+ },
+ "0123": {
+  "namn": "Järfälla",
+  "gator": 328,
+  "adresser": 4290
+ },
+ "0125": {
+  "namn": "Ekerö",
+  "gator": 143,
+  "adresser": 1274
+ },
+ "0126": {
+  "namn": "Huddinge",
+  "gator": 690,
+  "adresser": 11592
+ },
+ "0127": {
+  "namn": "Botkyrka",
+  "gator": 281,
+  "adresser": 3013
+ },
+ "0128": {
+  "namn": "Salem",
+  "gator": 82,
+  "adresser": 2137
+ },
+ "0136": {
+  "namn": "Haninge",
+  "gator": 549,
+  "adresser": 12688
+ },
+ "0138": {
+  "namn": "Tyresö",
+  "gator": 349,
+  "adresser": 6760
+ },
+ "0139": {
+  "namn": "Upplands-Bro",
+  "gator": 299,
+  "adresser": 5058
+ },
+ "0140": {
+  "namn": "Nykvarn",
+  "gator": 57,
+  "adresser": 568
+ },
+ "0160": {
+  "namn": "Täby",
+  "gator": 452,
+  "adresser": 9062
+ },
+ "0162": {
+  "namn": "Danderyd",
+  "gator": 344,
+  "adresser": 4440
+ },
+ "0163": {
+  "namn": "Sollentuna",
+  "gator": 635,
+  "adresser": 16504
+ },
+ "0181": {
+  "namn": "Södertälje",
+  "gator": 398,
+  "adresser": 4357
+ },
+ "0182": {
+  "namn": "Nacka",
+  "gator": 1102,
+  "adresser": 17692
+ },
+ "0183": {
+  "namn": "Sundbyberg",
+  "gator": 184,
+  "adresser": 2590
+ },
+ "0184": {
+  "namn": "Solna",
+  "gator": 310,
+  "adresser": 3543
+ },
+ "0186": {
+  "namn": "Lidingö",
+  "gator": 239,
+  "adresser": 2676
+ },
+ "0187": {
+  "namn": "Vaxholm",
+  "gator": 160,
+  "adresser": 1449
+ },
+ "0188": {
+  "namn": "Norrtälje",
+  "gator": 545,
+  "adresser": 3862
+ },
+ "0191": {
+  "namn": "Sigtuna",
+  "gator": 183,
+  "adresser": 1445
+ },
+ "0192": {
+  "namn": "Nynäshamn",
+  "gator": 148,
+  "adresser": 1322
+ },
+ "0380": {
+  "namn": "Uppsala",
+  "gator": 1113,
+  "adresser": 16714
+ },
+ "0580": {
+  "namn": "Linköping",
+  "gator": 1165,
+  "adresser": 25466
+ },
+ "1280": {
+  "namn": "Malmö",
+  "gator": 1776,
+  "adresser": 30733
+ },
+ "1480": {
+  "namn": "Göteborg",
+  "gator": 3698,
+  "adresser": 64634
+ },
+ "0680": {
+  "namn": "Jönköping",
+  "gator": 477,
+  "adresser": 4306
+ },
+ "1283": {
+  "namn": "Helsingborg",
+  "gator": 1594,
+  "adresser": 33010
+ },
+ "1880": {
+  "namn": "Örebro",
+  "gator": 532,
+  "adresser": 5329
+ },
+ "1980": {
+  "namn": "Västerås",
+  "gator": 1242,
+  "adresser": 23853
+ },
+ "0581": {
+  "namn": "Norrköping",
+  "gator": 689,
+  "adresser": 9644
+ },
+ "1281": {
+  "namn": "Lund",
+  "gator": 1320,
+  "adresser": 26027
+ },
+ "2180": {
+  "namn": "Gävle",
+  "gator": 1593,
+  "adresser": 31936
+ },
+ "2480": {
+  "namn": "Umeå",
+  "gator": 583,
+  "adresser": 7399
+ },
+ "0484": {
+  "namn": "Eskilstuna",
+  "gator": 291,
+  "adresser": 3244
+ },
+ "0780": {
+  "namn": "Växjö",
+  "gator": 440,
+  "adresser": 4441
+ },
+ "1380": {
+  "namn": "Halmstad",
+  "gator": 569,
+  "adresser": 6786
+ },
+ "1490": {
+  "namn": "Borås",
+  "gator": 1565,
+  "adresser": 25419
+ },
+ "1780": {
+  "namn": "Karlstad",
+  "gator": 1106,
+  "adresser": 14152
+ },
+ "2281": {
+  "namn": "Sundsvall",
+  "gator": 1147,
+  "adresser": 21726
+ },
+ "0880": {
+  "namn": "Kalmar",
+  "gator": 760,
+  "adresser": 10983
+ },
+ "0980": {
+  "namn": "Gotland",
+  "gator": 402,
+  "adresser": 3924
+ },
+ "1488": {
+  "namn": "Trollhättan",
+  "gator": 298,
+  "adresser": 3899
+ },
+ "2080": {
+  "namn": "Falun",
+  "gator": 454,
+  "adresser": 5294
+ },
+ "2380": {
+  "namn": "Östersund",
+  "gator": 427,
+  "adresser": 7341
+ },
+ "2580": {
+  "namn": "Luleå",
+  "gator": 450,
+  "adresser": 5357
+ },
+ "0509": {
+  "namn": "Ödeshög",
+  "gator": 16,
+  "adresser": 20
+ }
+}
