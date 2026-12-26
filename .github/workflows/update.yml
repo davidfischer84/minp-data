@@ -41,6 +41,8 @@ jobs:
           # laddstationer: utgå från förra publiceringen (om NOBIL inte svarar i natt ligger de kvar)
           if [ -f prev/ladd/index.json ]; then cp -r prev/ladd out/ladd; cp prev/ladd.json out/ladd.json; fi
           python pipeline/build_segs.py raw out
+          # appen sparar en parkering med sträckans nummer, så numren ska vara desamma som i förra publiceringen
+          python pipeline/behall_nummer.py prev/segs.json out/segs.json || echo "::warning::Gatusträckornas nummer kunde inte behållas"
           python pipeline/build_amp.py raw/andamal.json out/amp.json
 
       - name: Laddstationer från NOBIL (alla län)
