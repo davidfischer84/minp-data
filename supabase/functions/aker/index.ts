@@ -2,6 +2,8 @@
 //
 // GET ?kod=…&lat=…&lon=…          -> kort text att visa som notis, eller en text som börjar med ”tyst” när ingen notis behövs
 // GET ?kod=…&lat=…&lon=…&tyst=1   -> ingen påminnelse här framöver (tyst=0 slår på den igen)
+// GET ?kod=…&lat=…&lon=…&koll=1   -> JSON till kartnålen i appen: {"tyst":true|false,"platser":[[lat,lon],…]}
+//                                    tyst = platsen är bortvald, platser = bortvalda rutor inom drygt en kilometer
 // GET …&t=2026-12-28T10:00        -> räkna som om klockan vore så mycket (svensk tid), för test
 //
 // Genvägen visar svaret om det inte innehåller ordet tyst. Båda stavningarna skickas med, för iPhones tangentbord
@@ -22,8 +24,10 @@ const ANDRA_SIDAN = 15;       // så mycket längre bort (m) räknas också med:
 let db: ReturnType<typeof postgres> | null = null;
 const sql = () => (db ??= postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 1, connect_timeout: 5 }));
 
-const svar = (s: string, status = 200) =>
-  new Response(s, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+// Appen på minp.se läser svaret i webbläsaren, därav Allow-Origin. Inga kakor eller inloggning används.
+const svar = (s: string, status = 200, typ = 'text/plain') =>
+  new Response(s, { status, headers: { 'Content-Type': typ + '; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
+const json = (o: unknown, status = 200) => svar(JSON.stringify(o), status, 'application/json');
 
 // ---------- Tid (servern går på UTC, reglerna på svensk tid) ----------
 type Dag = 'v' | 'l' | 's'; // vardag, lördag eller dag före sön- och helgdag, sön- och helgdag
@@ -183,6 +187,26 @@ async function valjBort(kod: string, lon: number, lat: number, pa: boolean) {
   return 'Klart. Du får ingen påminnelse här framöver (inom ungefär 100 meter).';
 }
 
+// Till kartan i appen. Databasen har bara hashar, så rutorna runt nålen hashas och jämförs med de bortvalda.
+const OMKRETS = 20; // rutor åt varje håll
+async function koll(kod: string, lon: number, lat: number) {
+  const mina = new Set((await sql()`select ruta from private.aker_tyst where who = ${await hash('aker|' + kod)}`).map((r) => r.ruta));
+  const platser: number[][] = [];
+  let tyst = false;
+  if (mina.size) {
+    const [a, b] = ruta(lon, lat), n = 2 * OMKRETS + 1;
+    const h = await Promise.all(Array.from({ length: n * n }, (_, k) =>
+      hash(`${kod}|${a - OMKRETS + Math.floor(k / n)}:${b - OMKRETS + (k % n)}`)));
+    h.forEach((x, k) => {
+      if (!mina.has(x)) return;
+      const i = Math.floor(k / n) - OMKRETS, j = (k % n) - OMKRETS;
+      platser.push([+((a + i + 0.5) * RUTA[0]).toFixed(5), +((b + j + 0.5) * RUTA[1]).toFixed(5)]);
+      if (Math.abs(i) <= 1 && Math.abs(j) <= 1) tyst = true; // samma rutor som bortvald()
+    });
+  }
+  return { tyst, platser };
+}
+
 // Genvägar skriver tal med telefonens decimaltecken, i Sverige komma.
 const tal = (s: string | null) => { const v = (s || '').replace(/[^\d,.\-]/g, '').replace(',', '.'); return v ? Number(v) : NaN; };
 
@@ -194,6 +218,11 @@ Deno.serve(async (req) => {
   if (lat < 40 && lon > 50) return svar('Latitud och Longitud är omkastade i genvägen.');
   if (kod && !/^[A-Za-z0-9-]{10,64}$/.test(kod)) return svar('Koden i genvägen stämmer inte.');
 
+  if (q.has('koll')) {
+    if (!kod) return json({ fel: 'kod' }, 400);
+    try { return json(await koll(kod, lon, lat)); }
+    catch (e) { console.error('koll', String(e)); return json({ fel: 'databas' }, 503); }
+  }
   if (q.has('tyst')) {
     if (!kod) return svar('Koden saknas i genvägen.');
     try { return svar(await valjBort(kod, lon, lat, q.get('tyst') !== '0')); }

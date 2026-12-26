@@ -148,8 +148,12 @@ for _namn, _q, _vill in [
     ('Valla, Linköping (saknar uppgifter)', dict(_valla, t='2026-12-28T10:00'), 'om du har betalat'),
     ('välj bort', dict(_valla, kod=_k, tyst='1'), 'Klart. Du får ingen'),
     ('bortvald plats', dict(_valla, kod=_k), 'tyst: bortvald'),
+    ('kartan: bortvald, 60 m bort', dict(kod=_k, lat='58.40078', lon='15.58463', koll='1'), '{"tyst":true,"platser":[[58.4'),
+    ('kartan: inte bortvald, 700 m bort', dict(kod=_k, lat='58.4065', lon='15.58463', koll='1'), '{"tyst":false,"platser":[[58.4'),
+    ('kartan: annan kod', dict(_valla, kod=_k[::-1], koll='1'), '{"tyst":false,"platser":[]}'),
     ('slå på igen', dict(_valla, kod=_k, tyst='0'), 'Klart. Du får påminnelser'),
     ('påminnelse igen', dict(_valla, kod=_k), 'Glöm inte'),
+    ('kartan: inget kvar', dict(_valla, kod=_k, koll='1'), '{"tyst":false,"platser":[]}'),
     ('utan position', dict(kod=_k), 'ingen position'),
 ]:
     _s0 = time.time(); _svar = _aker(**_q); _ok = _vill in _svar; _fel += not _ok
