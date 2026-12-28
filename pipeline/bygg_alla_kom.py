@@ -14,9 +14,11 @@ def vagnat(l):
     for n in range(len(PAUS) + 1):
         shutil.rmtree(TMP, ignore_errors=True)
         r = subprocess.run([sys.executable, os.path.join(HER, 'get_nvdb.py'), TMP, l], capture_output=True, text=True)
-        rad = r.stdout.strip().splitlines()
+        rad = r.stdout.strip().splitlines(); fel = r.stderr.strip().splitlines()
+        for x in fel:
+            if x.startswith(l + ':'): print('  ' + x[:500], flush=True)   # get_nvdb berättar när zip-filen är trasig
         if r.returncode == 0 and rad: return rad[-1]
-        print(f'vägnätet för {l}, försök {n + 1}: {(r.stderr.strip().splitlines() or ["inget svar"])[-1][:300]}', flush=True)
+        print(f'vägnätet för {l}, försök {n + 1}: {(fel or ["inget svar"])[-1][:300]}', flush=True)
         if n < len(PAUS): time.sleep(PAUS[n])
     return None
 for l, kods in lan.items():

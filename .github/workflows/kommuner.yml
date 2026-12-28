@@ -11,6 +11,9 @@ on:
       from_run:
         description: 'Återanvänd hämtad rådata från denna körning (run id), tomt = hämta nytt'
         default: ''
+      from_run2:
+        description: 'Rådata även från denna körning, t.ex. där de saknade hämtades i andra försöket'
+        default: ''
 
 permissions:
   contents: write
@@ -73,6 +76,15 @@ jobs:
           merge-multiple: true
           run-id: ${{ inputs.from_run || github.run_id }}
           github-token: ${{ github.token }}
+      - name: Rådata även från en körning till
+        if: inputs.from_run2 != '' && inputs.from_run2 != null
+        uses: actions/download-artifact@v4
+        with:
+          path: rdt
+          pattern: rdt_*
+          merge-multiple: true
+          run-id: ${{ inputs.from_run2 }}
+          github-token: ${{ github.token }}
       - name: Hämta det som saknas
         run: python pipeline/hamta_saknade.py rdt igen
         env:
@@ -111,6 +123,15 @@ jobs:
         with:
           name: rdt_igen
           path: rdt
+      - name: Rådata även från en körning till
+        if: inputs.from_run2 != '' && inputs.from_run2 != null
+        uses: actions/download-artifact@v4
+        with:
+          path: rdt
+          pattern: rdt_*
+          merge-multiple: true
+          run-id: ${{ inputs.from_run2 }}
+          github-token: ${{ github.token }}
       - name: Datakatalog
         run: python pipeline/get_catalog.py dk.xml
       - name: Bygg kartdata per kommun (vägnät per län från Lastkajen)
