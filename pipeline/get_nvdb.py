@@ -2,10 +2,13 @@
 
 Zip-filerna på Lastkajen är ibland hopblandade av två leveranser (28 dec 2026: åtta län). Innehållsförteckningen i slutet hör då
 till en annan leverans än filerna i början, och samma fel kommer tillbaka hur många gånger man än hämtar. Då läses filerna i tur
-och ordning från början i stället. Varje fil kontrolleras mot sin egen kontrollsumma, och vägnätet provas innan det används."""
+och ordning från början i stället. Varje fil kontrolleras mot sin egen kontrollsumma, och vägnätet provas innan det används.
+Går inte det heller avslutas programmet med kod 3: filen är trasig på Lastkajen och det är ingen idé att hämta den igen."""
 import sys, os, zipfile, glob, struct, zlib, sqlite3
 sys.path.insert(0, os.path.dirname(__file__))
 B = 1 << 20
+
+class Trasig(Exception): pass
 
 def packa_upp(p, d):
     """Vanlig uppackning. Allt läses och kontrolleras innan något räknas som klart."""
@@ -69,10 +72,14 @@ def hamta(d, lan):
         print(f'{lan}: zip-filen är trasig ({type(e).__name__}: {str(e)[:140]}), {os.path.getsize(p)} byte,', {k: v for k, v in f.items() if k.lower() not in ('links', 'link')}, file=sys.stderr)
         for x in glob.glob(os.path.join(d, '*')):
             if x != p and os.path.isfile(x): os.remove(x)
-        ut = las_framifran(p, d); print(f'{lan}: läst från början i stället:', ut, file=sys.stderr)
-        g = [x for x in glob.glob(os.path.join(d, '**', '*.gpkg'), recursive=True)]
-        if not g: raise ValueError('inget vägnät i början av filen')
-        print(f'{lan}: {prova(g[0])} väglänkar, filen är hel', file=sys.stderr)
+        try:
+            ut = las_framifran(p, d); print(f'{lan}: läst från början i stället:', ut, file=sys.stderr)
+            g = glob.glob(os.path.join(d, '**', '*.gpkg'), recursive=True)
+            if not g: raise ValueError('inget vägnät i början av filen')
+            print(f'{lan}: {prova(g[0])} väglänkar, filen är hel', file=sys.stderr)
+        except (zlib.error, ValueError, sqlite3.Error, struct.error) as e2: raise Trasig(f'{lan}: går inte att läsa från början heller ({str(e2)[:140]})') from e2
     os.remove(p); return glob.glob(os.path.join(d, '**', '*.gpkg'), recursive=True)[0]
 
-if __name__ == '__main__': print(hamta(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else 'Stockholms län'))
+if __name__ == '__main__':
+    try: print(hamta(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else 'Stockholms län'))
+    except Trasig as e: print(e, file=sys.stderr); sys.exit(3)

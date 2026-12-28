@@ -19,6 +19,7 @@ def vagnat(l):
             if x.startswith(l + ':'): print('  ' + x[:500], flush=True)   # get_nvdb berättar när zip-filen är trasig
         if r.returncode == 0 and rad: return rad[-1]
         print(f'vägnätet för {l}, försök {n + 1}: {(fel or ["inget svar"])[-1][:300]}', flush=True)
+        if r.returncode == 3: return None   # filen är trasig på Lastkajen, samma fel kommer tillbaka
         if n < len(PAUS): time.sleep(PAUS[n])
     return None
 for l, kods in lan.items():
