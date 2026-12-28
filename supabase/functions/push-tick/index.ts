@@ -4,6 +4,9 @@ import webpush from 'npm:web-push@3.6.7';
 
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 2 });
 
+// Webbläsarnas egna pushtjänster (Chrome, Firefox, Safari, Edge). Samma lista som i claim_push.
+const TJANST = /^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|google\.com|mozilla\.com|push\.apple\.com|notify\.windows\.com)\//;
+
 Deno.serve(async (req) => {
   const keys: Record<string, string> = Object.fromEntries(
     (await sql`select k, v from private.app_keys`).map((r) => [r.k, r.v]),
@@ -25,6 +28,7 @@ Deno.serve(async (req) => {
     const subs = await sql`select endpoint, p256dh, auth from public.push_subs where user_id = ${r.user_id}`;
     const payload = JSON.stringify({ title: r.title, body: r.body || '', url: r.url || '/', tag: 'minp-' + r.key });
     for (const s of subs) {
+      if (!TJANST.test(s.endpoint)) continue;
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload,
           { TTL: 1800, urgency: 'high' });

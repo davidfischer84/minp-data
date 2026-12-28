@@ -9,6 +9,9 @@ on:
         description: 'Skicka mejlet (ja/nej)'
         default: 'ja'
 
+permissions:
+  contents: read
+
 jobs:
   rapport:
     runs-on: ubuntu-latest
@@ -23,5 +26,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Rapport
+        env:
+          SKICKA: ${{ inputs.skicka }}
         run: |
-          if [ "${{ inputs.skicka }}" = "nej" ]; then python pipeline/feedback_rapport.py; else python pipeline/feedback_rapport.py --skicka; fi
+          if [ "$SKICKA" = "nej" ]; then python pipeline/feedback_rapport.py; else python pipeline/feedback_rapport.py --skicka; fi

@@ -2,6 +2,7 @@
 
 Läser public.feedback via Supabase Management API (SUPABASE_ACCESS_TOKEN). Staden tas ur fältet plats:
 "… (kommun 1380) …" → Halmstad. Plats utan kommunkod men med gatuuppgift → Stockholm. Tom plats → okänd.
+I den publika loggen skrivs bara antalen, inte texterna.
 Visar också vilka städer som haft minst 14 dagar utan felrapporter (villkor 3 för att ta bort beta).
 """
 import json, os, re, sys, datetime as dt, urllib.request
@@ -64,12 +65,12 @@ if per:
         lines.append(f"{s} | {e['v7']} | {e['v28']} | {e['fel28']} | {e['senast']:%Y-%m-%d}")
     lines.append('')
 lines.append('Inga rapporter på minst 14 dagar (villkor 3 för att ta bort beta): ' + (', '.join(lugna) if lugna else 'inga ännu'))
+print('\n'.join(lines))  # loggen är publik: bara antal per stad, aldrig vad någon har skrivit
 ex = [(s, x) for s, e in per.items() for x in e['ex']]
 if ex:
     lines += ['', 'Exempel från veckan:'] + [f"- {s}: {x}" for s, x in ex[:10]]
 lines += ['', 'Läs allt i Supabase: Table Editor → feedback. Rapporter skickade före 8 dec 2026 från kommunvyn saknar stad (räknas som okänd plats).']
 text = '\n'.join(lines)
-print(text)
 
 if RESEND and '--skicka' in sys.argv:
     body = {'from': 'Min P <hej@minp.se>', 'to': [TO], 'subject': f"Min P: felrapporter per stad v{now.isocalendar()[1]}", 'text': text}

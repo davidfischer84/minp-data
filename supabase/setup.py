@@ -54,7 +54,7 @@ else:
 # 2. Inloggning
 base = {
     'site_url': 'https://minp.se',
-    'uri_allow_list': 'https://minp.se/**,https://www.minp.se/**,https://min-p.netlify.app/**,http://localhost:8000/**',
+    'uri_allow_list': 'https://minp.se/**,https://www.minp.se/**,https://min-p.netlify.app/**',
     'external_anonymous_users_enabled': True,
     'external_email_enabled': True,
     'mailer_autoconfirm': False,
@@ -102,6 +102,7 @@ else:
 print('NOBIL realtid senast:', query("select v from private.app_keys where k='nobil_last'"))
 print('Laddpunkter med status:', query("select status, count(*)::int n from public.charger_status group by 1 order by 2 desc"))
 print('Cron-jobb:', query("select jobname, schedule, active from cron.job"))
+print('Pushadresser som inte hör till en känd pushtjänst (ska vara 0):', query("select count(*)::int n from public.push_subs where endpoint !~ '^https://([a-z0-9-]+[.])*(googleapis[.]com|google[.]com|mozilla[.]com|push[.]apple[.]com|notify[.]windows[.]com)/'")[0]['n'])
 print('Tabeller:', [r['t'] for r in query(
     "select table_name as t from information_schema.tables where table_schema='public' order by 1")])
 if PUB:
@@ -198,6 +199,22 @@ if PUB:
             s, ex = call('POST', f'{url}/rest/v1/rpc/extend_invite', {'p_code': code}, A); print('Förlängd:', s)
             s, fm = call('POST', f'{url}/rest/v1/rpc/family_members', {}, B); print('Familj (B ser):', s, [(x['role'], bool(x['email']), bool(x['invited_by_email'])) for x in fm] if isinstance(fm, list) else fm)
             s, r = call('POST', f'{url}/rest/v1/rpc/remove_member', {'p_user': users[0]}, B); print('B försöker ta bort ägaren (ska nekas):', s)
+            mig = f'{url}/rest/v1/members?user_id=eq.{users[1]}&household_id=eq.{ha}'
+            nek = lambda namn, sv: print('NEKAS' if sv[0] >= 400 else '::error::GICK IGENOM', '|', namn, sv[0])
+            nek('B gör sig till ägare', call('PATCH', mig, {'role': 'owner'}, B))
+            nek('B byter familj direkt i tabellen', call('PATCH', mig, {'household_id': hb}, B))
+            nek('B ändrar vem som skapade familjen', call('PATCH', f'{url}/rest/v1/households?id=eq.{ha}', {'created_by': users[1]}, B))
+            nek('B sparar en påminnelse direkt i tabellen', call('POST', f'{url}/rest/v1/reminders', {'user_id': users[1], 'due_at': '2030-01-01T00:00:00Z', 'title': 'x'}, {**B, 'Prefer': 'return=minimal'}))
+            nek('B anger en okänd pushserver', call('POST', f'{url}/rest/v1/rpc/claim_push', {'p_endpoint': 'https://example.com/x', 'p_p256dh': 'x', 'p_auth': 'x'}, B))
+            nek('Tyck till med eget datum', call('POST', f'{url}/rest/v1/feedback', {'typ': 'Test', 'text': 'test', 'created_at': '2020-01-01T00:00:00Z'}, {'apikey': PUB, 'Authorization': f'Bearer {PUB}', 'Prefer': 'return=minimal'}))
+            s, _ = call('PATCH', mig, {'name': 'Bo'}, {**B, 'Prefer': 'return=minimal'}); print('B sparar sitt namn:', s)
+            s, _ = call('POST', f'{url}/rest/v1/rpc/claim_push', {'p_endpoint': 'https://fcm.googleapis.com/fcm/send/minp-test', 'p_p256dh': 'x', 'p_auth': 'x'}, B); print('B slår på push:', s)
+            s, _ = call('DELETE', f'{url}/rest/v1/push_subs?endpoint=eq.https%3A%2F%2Ffcm.googleapis.com%2Ffcm%2Fsend%2Fminp-test', None, B); print('B stänger av push:', s)
+            s, _ = call('POST', f'{url}/rest/v1/rpc/remove_member', {'p_user': users[1]}, A); print('A tar bort B:', s)
+            nek('B går med igen med den gamla koden', call('POST', f'{url}/rest/v1/rpc/join_household', {'p_code': code}, B))
+            s, v = call('GET', f'{url}/rest/v1/vehicles?select=reg&household_id=eq.{ha}', None, B); print('B ser A:s bilar efteråt (ska vara []):', v)
+            s, code = call('POST', f'{url}/rest/v1/rpc/create_invite', {}, A); print('Ny kod:', s, len(str(code)))
+            s, hj = call('POST', f'{url}/rest/v1/rpc/join_household', {'p_code': code}, B); print('B går med igen:', s, hj == ha)
             s, r = call('POST', f'{url}/rest/v1/rpc/revoke_invite', {'p_code': code}, A); print('Inbjudan borttagen:', s)
             s, m = call('GET', f'{url}/rest/v1/members?select=role', None, B); print('Medlemmar:', m)
             s, r = call('POST', f'{url}/rest/v1/rpc/request_welcome', {}, A); print('Välkomstmejl begärt:', s, r)
