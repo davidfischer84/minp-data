@@ -206,6 +206,15 @@ if PUB:
             nek('B ändrar vem som skapade familjen', call('PATCH', f'{url}/rest/v1/households?id=eq.{ha}', {'created_by': users[1]}, B))
             nek('B sparar en påminnelse direkt i tabellen', call('POST', f'{url}/rest/v1/reminders', {'user_id': users[1], 'due_at': '2030-01-01T00:00:00Z', 'title': 'x'}, {**B, 'Prefer': 'return=minimal'}))
             nek('B anger en okänd pushserver', call('POST', f'{url}/rest/v1/rpc/claim_push', {'p_endpoint': 'https://example.com/x', 'p_p256dh': 'x', 'p_auth': 'x'}, B))
+            # Ett vanligt Tyck till ska fortfarande sparas och ge ett mejl. Provas i en transaktion som alltid avbryts, så inget sparas eller skickas.
+            s, r = call('POST', f'{API}/database/query', {'query': """do $$ declare n int; begin
+              set local role anon;
+              insert into public.feedback (typ, text, epost, plats, version) values ('Test', 'test', '', '', 'test');
+              set local role none;
+              select count(*) into n from net.http_request_queue where url like '%/feedback-mail';
+              raise exception 'TYCKTILL sparas, mejl: %', n;
+            end $$"""})
+            print('OK' if 'TYCKTILL sparas, mejl: 1' in str(r) else '::error::FEL', '| vanligt Tyck till sparas och ger ett mejl', s, '' if 'TYCKTILL' in str(r) else str(r)[:300])
             nek('Tyck till med eget datum', call('POST', f'{url}/rest/v1/feedback', {'typ': 'Test', 'text': 'test', 'created_at': '2020-01-01T00:00:00Z'}, {'apikey': PUB, 'Authorization': f'Bearer {PUB}', 'Prefer': 'return=minimal'}))
             s, _ = call('PATCH', mig, {'name': 'Bo'}, {**B, 'Prefer': 'return=minimal'}); print('B sparar sitt namn:', s)
             s, _ = call('POST', f'{url}/rest/v1/rpc/claim_push', {'p_endpoint': 'https://fcm.googleapis.com/fcm/send/minp-test', 'p_p256dh': 'x', 'p_auth': 'x'}, B); print('B slår på push:', s)
