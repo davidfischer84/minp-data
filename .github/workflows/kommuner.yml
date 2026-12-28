@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  actions: read   # för att kunna återanvända rådata från en annan körning (from_run)
 
 jobs:
   list:
@@ -41,7 +42,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 4   # snällare mot Transportstyrelsens tjänst, som svarar 503 vid belastning
       matrix: ${{ fromJson(needs.list.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
@@ -55,8 +56,36 @@ jobs:
           path: rdt_${{ matrix.kod }}.xml.gz
           retention-days: 3
 
-  build:
+  igen:   # ett andra försök för de kommuner som inte gick att hämta
     needs: [list, fetch]
+    if: always() && needs.list.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          path: rdt
+          pattern: rdt_*
+          merge-multiple: true
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Hämta det som saknas
+        run: python pipeline/hamta_saknade.py rdt igen
+        env:
+          ONLY: ${{ inputs.only }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rdt_igen
+          path: igen/*.xml.gz
+          retention-days: 3
+          if-no-files-found: ignore
+
+  build:
+    needs: [list, fetch, igen]
     if: always() && needs.list.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -71,57 +100,43 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: rdt
+          pattern: rdt_*
           merge-multiple: true
           run-id: ${{ inputs.from_run || github.run_id }}
           github-token: ${{ github.token }}
+      - name: Det som hämtades i andra försöket (när rådatan kommer från en annan körning)
+        if: inputs.from_run != '' && inputs.from_run != null
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: rdt_igen
+          path: rdt
       - name: Datakatalog
         run: python pipeline/get_catalog.py dk.xml
       - name: Bygg kartdata per kommun (vägnät per län från Lastkajen)
-        run: |
-          mkdir -p kom
-          python3 - <<'PY'
-          import json, os, subprocess, sys, shutil
-          k = json.load(open('pipeline/kommuner.json'))
-          lan = {}
-          for kod, v in k.items():
-              if os.path.exists(f'rdt/rdt_{kod}.xml.gz'):
-                  lan.setdefault(v[2] if len(v) > 2 else 'Stockholms län', []).append(kod)
-              else:
-                  print('saknas', v[0])
-          for l, kods in lan.items():
-              print('== vägnät för', l, kods, flush=True)
-              shutil.rmtree('/tmp/nvdb', ignore_errors=True)
-              gpkg = subprocess.run([sys.executable, 'pipeline/get_nvdb.py', '/tmp/nvdb', l], capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1]
-              for kod in kods:
-                  namn, i = k[kod][0], k[kod][1]
-                  r = subprocess.run([sys.executable, 'pipeline/build_kom.py', f'rdt/rdt_{kod}.xml.gz', 'dk.xml', gpkg, kod, f'kom/{kod}.json', str(i)])
-                  if r.returncode: print('FEL', namn)
-          shutil.rmtree('/tmp/nvdb', ignore_errors=True)
-          PY
+        run: python -u pipeline/bygg_alla_kom.py rdt dk.xml kom
         env:
           LASTKAJEN_USER: ${{ secrets.LASTKAJEN_USER }}
           LASTKAJEN_PASS: ${{ secrets.LASTKAJEN_PASS }}
+          ONLY: ${{ inputs.only }}
       - name: Publicera till dist/kom
         run: |
           git fetch --depth 1 origin dist
           mkdir -p pub && git --work-tree=pub checkout origin/dist -- . && git reset -q
-          mkdir -p pub/kom
-          for f in kom/*.json; do
-            python3 -c "import json,sys;d=json.load(open('$f'));sys.exit(0 if d['stats']['segs']>20 else 1)" && cp "$f" pub/kom/ || echo "hoppar över $f (för lite data)"
-          done
-          python3 - <<'PY'
-          import json, glob, os
-          k = json.load(open('pipeline/kommuner.json')); idx = {}
-          for f in glob.glob('pub/kom/*.json'):
-              if f.endswith('index.json'): continue
-              d = json.load(open(f)); kod = os.path.basename(f)[:4]
-              idx[kod] = {'namn': k.get(kod, ['?'])[0], 'updated': d['updated'], **d['stats'], 'fee': sum(1 for r in d['rules'] if r.get('fee'))}
-          json.dump(idx, open('pub/kom/index.json', 'w'), ensure_ascii=False, indent=1)
-          print(json.dumps(idx, ensure_ascii=False, indent=1))
-          PY
+          python pipeline/lagg_in_kom.py kom pub
+          if [ "$(cat nya.txt)" = "0" ]; then echo "Inget nytt att publicera."; exit 0; fi
           cd pub
           git init -q -b dist
           git config user.name "minp-bot"; git config user.email "minp-bot@users.noreply.github.com"
           git add -A; git commit -q -m "Kranskommuner uppdaterade $(date -u +%Y-%m-%d)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dist
           for f in kom/*.json; do curl -s -o /dev/null "https://purge.jsdelivr.net/gh/${{ github.repository }}@dist/$f" || true; done
+      - name: Säg till om något saknas (det som gick bra är redan publicerat)
+        if: always()
+        run: |
+          if [ ! -f nya.txt ]; then echo "Körningen avbröts innan något publicerades. Appen har kvar sin gamla data." | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
+          if [ -s brister.txt ]; then
+            { echo "### Kommuner som behöll sin gamla data"; sed 's/^/- /' brister.txt; } | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Alla kommuner uppdaterade." | tee -a "$GITHUB_STEP_SUMMARY"

@@ -56,7 +56,8 @@ jobs:
       - name: Publicera om något har ändrats
         run: |
           cp LICENSE-DATA.md out/README.md
-          for d in kom addr; do if [ -d prev/$d ]; then cp -r prev/$d out/$d; fi; done
+          # behåll allt som andra körningar har publicerat (kom, addr, near, malmo och det som kommer senare)
+          for d in prev/*/; do n=$(basename "$d"); if [ ! -e "out/$n" ]; then cp -r "prev/$n" "out/$n"; fi; done
           if diff -rq -x meta.json out prev >/dev/null 2>&1; then
             echo "Inga ändringar i natt."; exit 0
           fi
