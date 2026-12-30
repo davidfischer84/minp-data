@@ -56,18 +56,34 @@ jobs:
       - name: Publicera om något har ändrats
         run: |
           cp LICENSE-DATA.md out/README.md
-          # behåll allt som andra körningar har publicerat (kom, addr, near, malmo och det som kommer senare)
-          for d in prev/*/; do n=$(basename "$d"); if [ ! -e "out/$n" ]; then cp -r "prev/$n" "out/$n"; fi; done
-          if diff -rq -x meta.json out prev >/dev/null 2>&1; then
-            echo "Inga ändringar i natt."; exit 0
-          fi
-          cd out
-          git init -q -b dist
-          git config user.name "minp-bot"
-          git config user.email "minp-bot@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Regler uppdaterade $(date -u +%Y-%m-%d)"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dist
+          klart=""
+          for forsok in 1 2 3 4; do
+            # Andra körningar (kommuner, korsningar, adresser) kan ha publicerat medan den här hämtade sin data.
+            # Utgå därför från det som ligger ute just nu, och skriv bara över om ingen annan hinner emellan.
+            rm -rf nu pub; mkdir nu; bas=""
+            if git ls-remote --exit-code origin refs/heads/dist >/dev/null 2>&1; then
+              git fetch -q --depth 1 origin dist
+              bas=$(git rev-parse FETCH_HEAD)
+              git archive FETCH_HEAD | tar -x -C nu
+            fi
+            cp -r out pub
+            # behåll allt som andra körningar har publicerat (kom, addr, near, malmo och det som kommer senare)
+            for d in nu/*/; do
+              n=$(basename "$d"); if [ -d "$d" ] && [ ! -e "pub/$n" ]; then cp -r "nu/$n" "pub/$n"; fi
+            done
+            if diff -rq -x meta.json pub nu >/dev/null 2>&1; then
+              echo "Inga ändringar i natt."; exit 0
+            fi
+            git -C pub init -q -b dist
+            git -C pub config user.name "minp-bot"
+            git -C pub config user.email "minp-bot@users.noreply.github.com"
+            git -C pub add -A
+            git -C pub commit -q -m "Regler uppdaterade $(date -u +%Y-%m-%d)"
+            if git -C pub push -q --force-with-lease="dist:$bas" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dist; then klart=ja; break; fi
+            echo "Något annat publicerades samtidigt, försök $forsok. Hämtar om och provar igen."; sleep 15
+          done
+          if [ -z "$klart" ]; then echo "::error::Kunde inte publicera"; exit 1; fi
+          cd pub
           for f in $(ls *.json) $(ls ladd/*.json 2>/dev/null); do
             curl -s -o /dev/null "https://purge.jsdelivr.net/gh/${{ github.repository }}@dist/$f" || true
           done
