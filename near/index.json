@@ -1,0 +1,352 @@
+{
+ "0980": {
+  "namn": "Gotland",
+  "overgang": 285,
+  "buss": 335,
+  "plan": 18,
+  "korsning": 4170
+ },
+ "2580": {
+  "namn": "Luleå",
+  "overgang": 497,
+  "buss": 347,
+  "plan": 115,
+  "korsning": 4034
+ },
+ "2380": {
+  "namn": "Östersund",
+  "overgang": 445,
+  "buss": 593,
+  "plan": 84,
+  "korsning": 2511
+ },
+ "2281": {
+  "namn": "Sundsvall",
+  "overgang": 770,
+  "buss": 839,
+  "plan": 109,
+  "korsning": 4521
+ },
+ "2080": {
+  "namn": "Falun",
+  "overgang": 479,
+  "buss": 487,
+  "plan": 46,
+  "korsning": 2955
+ },
+ "2180": {
+  "namn": "Gävle",
+  "overgang": 640,
+  "buss": 759,
+  "plan": 139,
+  "korsning": 4377
+ },
+ "1780": {
+  "namn": "Karlstad",
+  "overgang": 638,
+  "buss": 648,
+  "plan": 75,
+  "korsning": 3897
+ },
+ "1880": {
+  "namn": "Örebro",
+  "overgang": 1143,
+  "buss": 647,
+  "plan": 123,
+  "korsning": 4668
+ },
+ "1980": {
+  "namn": "Västerås",
+  "overgang": 965,
+  "buss": 735,
+  "plan": 97,
+  "korsning": 4668
+ },
+ "0380": {
+  "namn": "Uppsala",
+  "overgang": 2180,
+  "buss": 1893,
+  "plan": 93,
+  "korsning": 6876
+ },
+ "0484": {
+  "namn": "Eskilstuna",
+  "overgang": 831,
+  "buss": 864,
+  "plan": 67,
+  "korsning": 3899
+ },
+ "0780": {
+  "namn": "Växjö",
+  "overgang": 551,
+  "buss": 206,
+  "plan": 22,
+  "korsning": 5633
+ },
+ "0581": {
+  "namn": "Norrköping",
+  "overgang": 894,
+  "buss": 538,
+  "plan": 257,
+  "korsning": 5769
+ },
+ "0580": {
+  "namn": "Linköping",
+  "overgang": 1358,
+  "buss": 703,
+  "plan": 52,
+  "korsning": 7258
+ },
+ "0509": {
+  "namn": "Ödeshög",
+  "overgang": 9,
+  "buss": 59,
+  "plan": 0,
+  "korsning": 777
+ },
+ "1283": {
+  "namn": "Helsingborg",
+  "overgang": 954,
+  "buss": 611,
+  "plan": 93,
+  "korsning": 3961
+ },
+ "1281": {
+  "namn": "Lund",
+  "overgang": 1369,
+  "buss": 529,
+  "plan": 70,
+  "korsning": 3306
+ },
+ "1480": {
+  "namn": "Göteborg",
+  "overgang": 4235,
+  "buss": 1600,
+  "plan": 769,
+  "korsning": 11007
+ },
+ "0186": {
+  "namn": "Lidingö",
+  "overgang": 458,
+  "buss": 185,
+  "plan": 16,
+  "korsning": 1095
+ },
+ "0140": {
+  "namn": "Nykvarn",
+  "overgang": 73,
+  "buss": 132,
+  "plan": 1,
+  "korsning": 788
+ },
+ "0182": {
+  "namn": "Nacka",
+  "overgang": 956,
+  "buss": 388,
+  "plan": 33,
+  "korsning": 2281
+ },
+ "0181": {
+  "namn": "Södertälje",
+  "overgang": 517,
+  "buss": 530,
+  "plan": 30,
+  "korsning": 3269
+ },
+ "0128": {
+  "namn": "Salem",
+  "overgang": 69,
+  "buss": 62,
+  "plan": 1,
+  "korsning": 367
+ },
+ "0192": {
+  "namn": "Nynäshamn",
+  "overgang": 110,
+  "buss": 366,
+  "plan": 7,
+  "korsning": 1193
+ },
+ "0136": {
+  "namn": "Haninge",
+  "overgang": 413,
+  "buss": 492,
+  "plan": 23,
+  "korsning": 2618
+ },
+ "0127": {
+  "namn": "Botkyrka",
+  "overgang": 572,
+  "buss": 379,
+  "plan": 3,
+  "korsning": 1703
+ },
+ "0126": {
+  "namn": "Huddinge",
+  "overgang": 641,
+  "buss": 417,
+  "plan": 0,
+  "korsning": 2565
+ },
+ "0138": {
+  "namn": "Tyresö",
+  "overgang": 194,
+  "buss": 180,
+  "plan": 0,
+  "korsning": 976
+ },
+ "0139": {
+  "namn": "Upplands-Bro",
+  "overgang": 307,
+  "buss": 191,
+  "plan": 8,
+  "korsning": 1093
+ },
+ "0125": {
+  "namn": "Ekerö",
+  "overgang": 103,
+  "buss": 471,
+  "plan": 0,
+  "korsning": 1495
+ },
+ "0123": {
+  "namn": "Järfälla",
+  "overgang": 661,
+  "buss": 299,
+  "plan": 0,
+  "korsning": 1604
+ },
+ "0187": {
+  "namn": "Vaxholm",
+  "overgang": 53,
+  "buss": 81,
+  "plan": 0,
+  "korsning": 485
+ },
+ "0188": {
+  "namn": "Norrtälje",
+  "overgang": 329,
+  "buss": 1761,
+  "plan": 8,
+  "korsning": 5799
+ },
+ "0120": {
+  "namn": "Värmdö",
+  "overgang": 266,
+  "buss": 506,
+  "plan": 0,
+  "korsning": 2264
+ },
+ "0160": {
+  "namn": "Täby",
+  "overgang": 471,
+  "buss": 262,
+  "plan": 10,
+  "korsning": 2067
+ },
+ "0117": {
+  "namn": "Österåker",
+  "overgang": 315,
+  "buss": 361,
+  "plan": 3,
+  "korsning": 2420
+ },
+ "0115": {
+  "namn": "Vallentuna",
+  "overgang": 187,
+  "buss": 314,
+  "plan": 27,
+  "korsning": 1591
+ },
+ "0191": {
+  "namn": "Sigtuna",
+  "overgang": 434,
+  "buss": 552,
+  "plan": 7,
+  "korsning": 2097
+ },
+ "0114": {
+  "namn": "Upplands Väsby",
+  "overgang": 508,
+  "buss": 232,
+  "plan": 0,
+  "korsning": 957
+ },
+ "1280": {
+  "namn": "Malmö",
+  "overgang": 2752,
+  "buss": 827,
+  "plan": 146,
+  "korsning": 5812
+ },
+ "1490": {
+  "namn": "Borås",
+  "overgang": 526,
+  "buss": 465,
+  "plan": 38,
+  "korsning": 4544
+ },
+ "2480": {
+  "namn": "Umeå",
+  "overgang": 610,
+  "buss": 693,
+  "plan": 32,
+  "korsning": 4771
+ },
+ "0163": {
+  "namn": "Sollentuna",
+  "overgang": 612,
+  "buss": 245,
+  "plan": 4,
+  "korsning": 1551
+ },
+ "0162": {
+  "namn": "Danderyd",
+  "overgang": 317,
+  "buss": 156,
+  "plan": 8,
+  "korsning": 1142
+ },
+ "0184": {
+  "namn": "Solna",
+  "overgang": 805,
+  "buss": 234,
+  "plan": 60,
+  "korsning": 1026
+ },
+ "0183": {
+  "namn": "Sundbyberg",
+  "overgang": 364,
+  "buss": 102,
+  "plan": 7,
+  "korsning": 598
+ },
+ "0680": {
+  "namn": "Jönköping",
+  "overgang": 921,
+  "buss": 713,
+  "plan": 53,
+  "korsning": 5795
+ },
+ "0880": {
+  "namn": "Kalmar",
+  "overgang": 444,
+  "buss": 357,
+  "plan": 41,
+  "korsning": 3237
+ },
+ "1380": {
+  "namn": "Halmstad",
+  "overgang": 530,
+  "buss": 452,
+  "plan": 59,
+  "korsning": 4274
+ },
+ "1488": {
+  "namn": "Trollhättan",
+  "overgang": 360,
+  "buss": 329,
+  "plan": 19,
+  "korsning": 2441
+ }
+}
